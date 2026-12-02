@@ -25,11 +25,13 @@ export interface WebRTCInfo {
   publicIPs: string[];
   cgnatIPs: string[];
   mdnsCandidates: string[];
-  // True only when a PUBLIC IP is exposed via WebRTC. Local, mDNS, and
-  // CGNAT (100.64.0.0/10) candidates are visible to scripts but are not
-  // an internet-facing leak by themselves.
+  // True when any public IP was observed in WebRTC ICE candidates.
+  // Use classifyWebRTC(webrtc, ipInfo) to distinguish an actual VPN/proxy
+  // mismatch ('vpn-leak') from matching the HTTP IP ('public-same').
   leaking: boolean;
 }
+
+export type WebRTCExposureState = 'vpn-leak' | 'public-same' | 'none';
 
 export interface WebGLInfo {
   vendor: string;
@@ -40,18 +42,97 @@ export interface WebGLInfo {
 }
 
 const IP_LOOKUP_TIMEOUT_MS = 3000;
+const IPIFY_TIMEOUT_MS = 1500;
 
-async function fetchIpify(url: string, signal?: AbortSignal): Promise<string | null> {
+export function normalizeIP(ip: string): string {
+  return ip.trim().replace(/^\[/, '').replace(/\]$/, '').split('%')[0];
+}
+
+function unwrapIPv4Mapped(host: string): string | null {
+  const m = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(host);
+  return m ? m[1] : null;
+}
+
+export function isValidIPv4(ip: string): boolean {
+  const host = normalizeIP(ip);
+  if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
+  const parts = host.split('.').map(Number);
+  return parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255);
+}
+
+export function isValidIP(ip: string): boolean {
+  const host = normalizeIP(ip);
+  if (!host) return false;
+  if (isValidIPv4(host)) return true;
+  const mapped = unwrapIPv4Mapped(host);
+  if (mapped) return isValidIPv4(mapped);
+  return host.includes(':') && /^[0-9a-f:]+$/i.test(host);
+}
+
+// Mask an IPv4 or IPv6 address for safer sharing while leaving non-IP labels intact.
+export function maskIP(ip: string, redact = true): string {
+  if (!redact || !ip) return ip;
+  const host = normalizeIP(ip);
+  const mapped = unwrapIPv4Mapped(host);
+  if (mapped && isValidIPv4(mapped)) {
+    return '::ffff:' + mapped.split('.').slice(0, 2).join('.') + '.xxx.xxx';
+  }
+  if (isValidIPv4(host)) {
+    return host.split('.').slice(0, 2).join('.') + '.xxx.xxx';
+  }
+  if (host.includes(':') && /^[0-9a-f:.]+$/i.test(host)) {
+    const groups = host.split(':').filter(Boolean);
+    if (groups.length === 0) return '::xxxx…';
+    return groups.slice(0, 2).join(':') + ':xxxx…';
+  }
+  return ip;
+}
+
+// jsPDF's built-in Type1 Helvetica font only encodes WinAnsi / Latin-1 cleanly.
+// Normalize smart punctuation and replace unsupported >U+00FF glyphs so PDFs never garble.
+export function sanitizeForPdf(text: string): string {
+  return text
+    .replace(/[\u2018\u2019\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201F]/g, '"')
+    .replace(/\u2026/g, '...')
+    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/\u00D7/g, 'x')
+    .replace(/\u2022/g, '*')
+    .replace(/\u00A0/g, ' ')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\x09\x0A\x0D\x20-\xFF]/g, '?');
+}
+
+export function isSoftwareRenderer(renderer: string): boolean {
+  // Note: Linux Mesa drivers ('ANGLE (AMD, Mesa Radeon RX 7900...)') report real
+  // GPU hardware and are intentionally NOT treated as software rasterizers.
+  return /swiftshader|llvmpipe|softpipe|basic render/i.test(renderer);
+}
+
+export function classifyWebRTC(webrtc: WebRTCInfo, ipInfo: IPInfo | null): WebRTCExposureState {
+  if (webrtc.publicIPs.length === 0) return 'none';
+  if (!ipInfo) return 'vpn-leak';
+  const known = new Set(
+    [ipInfo.ip, ipInfo.ipv4, ipInfo.ipv6]
+      .filter((v): v is string => typeof v === 'string' && v.length > 0)
+      .map(v => normalizeIP(v).toLowerCase()),
+  );
+  const hasMismatch = webrtc.publicIPs.some(ip => !known.has(normalizeIP(ip).toLowerCase()));
+  return hasMismatch ? 'vpn-leak' : 'public-same';
+}
+
+async function fetchIpify(url: string, signal?: AbortSignal, timeoutMs = IPIFY_TIMEOUT_MS): Promise<string | null> {
   if (signal?.aborted) return null;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), IP_LOOKUP_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const onAbort = () => controller.abort();
   signal?.addEventListener('abort', onAbort);
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) return null;
     const data = (await response.json()) as { ip?: unknown };
-    return typeof data.ip === 'string' && data.ip ? data.ip : null;
+    return typeof data.ip === 'string' && isValidIP(data.ip) ? normalizeIP(data.ip) : null;
   } catch {
     return null;
   } finally {
@@ -60,7 +141,7 @@ async function fetchIpify(url: string, signal?: AbortSignal): Promise<string | n
   }
 }
 
-function withAddressFamilies(
+export function withAddressFamilies(
   info: Omit<IPInfo, 'ipv4' | 'ipv6'>,
   ipv4: string | null,
   ipv6: string | null,
@@ -73,36 +154,40 @@ function withAddressFamilies(
   };
 }
 
-// Get IP and geolocation info
-export async function getIPInfo(signal?: AbortSignal): Promise<IPInfo | null> {
-  // IPv4 and IPv6 in parallel with the city lookup. ipify sees that address
-  // the way any site would; we only keep it in this page.
+// Get IP and geolocation info, with optional non-blocking dual-stack enrichment
+// so a blackholed IPv6 route never stalls initial page render for 3 seconds.
+export async function getIPInfo(
+  signal?: AbortSignal,
+  onFamiliesUpdate?: (updated: IPInfo) => void,
+): Promise<IPInfo | null> {
   const otherFamilies = Promise.all([
     fetchIpify('https://api.ipify.org?format=json', signal),
     fetchIpify('https://api6.ipify.org?format=json', signal),
   ]);
 
-  // Try multiple APIs in sequence until one works
   const apis = [
     {
       url: 'https://ipapi.co/json/',
-      parse: (data: Record<string, unknown>) => ({
-        ip: (data.ip as string) || 'Unknown',
-        city: (data.city as string) || 'Unknown',
-        country: (data.country_name as string) || 'Unknown',
-        region: (data.region as string) || 'Unknown',
-        isp: (data.org as string) || 'Unknown',
-        timezone: (data.timezone as string) || 'Unknown',
-        latitude: (data.latitude as number) || 0,
-        longitude: (data.longitude as number) || 0,
-        vpnOrProxy: null, // ipapi.co free tier doesn't report proxy status
-        source: 'ipapi.co',
-      }),
+      parse: (data: Record<string, unknown>) => {
+        if (data.error === true) return null;
+        return {
+          ip: typeof data.ip === 'string' ? normalizeIP(data.ip) : '',
+          city: (data.city as string) || 'Unknown',
+          country: (data.country_name as string) || 'Unknown',
+          region: (data.region as string) || 'Unknown',
+          isp: (data.org as string) || 'Unknown',
+          timezone: (data.timezone as string) || 'Unknown',
+          latitude: (data.latitude as number) || 0,
+          longitude: (data.longitude as number) || 0,
+          vpnOrProxy: null, // ipapi.co free tier doesn't report proxy status
+          source: 'ipapi.co',
+        };
+      },
     },
     {
       url: 'https://freeipapi.com/api/json',
       parse: (data: Record<string, unknown>) => ({
-        ip: (data.ipAddress as string) || 'Unknown',
+        ip: typeof data.ipAddress === 'string' ? normalizeIP(data.ipAddress) : '',
         city: (data.cityName as string) || 'Unknown',
         country: (data.countryName as string) || 'Unknown',
         region: (data.regionName as string) || 'Unknown',
@@ -117,6 +202,7 @@ export async function getIPInfo(signal?: AbortSignal): Promise<IPInfo | null> {
     {
       url: 'https://ipwho.is/',
       parse: (data: Record<string, unknown>) => {
+        if (data.success === false) return null;
         const security = data.security as Record<string, unknown> | undefined;
         const conn = data.connection as Record<string, unknown> | undefined;
         let vpnOrProxy: boolean | null = null;
@@ -124,7 +210,7 @@ export async function getIPInfo(signal?: AbortSignal): Promise<IPInfo | null> {
           vpnOrProxy = security.vpn === true || security.proxy === true;
         }
         return {
-          ip: (data.ip as string) || 'Unknown',
+          ip: typeof data.ip === 'string' ? normalizeIP(data.ip) : '',
           city: (data.city as string) || 'Unknown',
           country: (data.country as string) || 'Unknown',
           region: (data.region as string) || 'Unknown',
@@ -148,9 +234,20 @@ export async function getIPInfo(signal?: AbortSignal): Promise<IPInfo | null> {
     try {
       const response = await fetch(api.url, { signal: controller.signal });
       if (response.ok) {
-        const data = await response.json();
+        const data = (await response.json()) as Record<string, unknown>;
         const result = api.parse(data);
-        if (result.ip && result.ip !== 'Unknown') {
+        if (result && isValidIP(result.ip)) {
+          if (onFamiliesUpdate) {
+            const initial = withAddressFamilies(result, null, null);
+            otherFamilies.then(([ipv4, ipv6]) => {
+              if (signal?.aborted) return;
+              const enriched = withAddressFamilies(result, ipv4, ipv6);
+              if (enriched.ipv4 !== initial.ipv4 || enriched.ipv6 !== initial.ipv6) {
+                onFamiliesUpdate(enriched);
+              }
+            });
+            return initial;
+          }
           const [ipv4, ipv6] = await otherFamilies;
           return withAddressFamilies(result, ipv4, ipv6);
         }
@@ -163,6 +260,28 @@ export async function getIPInfo(signal?: AbortSignal): Promise<IPInfo | null> {
       clearTimeout(timer);
       signal?.removeEventListener('abort', onAbort);
     }
+  }
+
+  // All geolocation databases failed or were blocked (e.g. uBlock privacy lists),
+  // so check whether plain IP echo (ipify) still succeeded.
+  if (signal?.aborted) return null;
+  const [ipv4, ipv6] = await otherFamilies;
+  const primary = ipv4 ?? ipv6;
+  if (primary) {
+    return {
+      ip: primary,
+      city: 'Hidden (geo lookup blocked)',
+      country: 'Unknown',
+      region: 'Unknown',
+      isp: 'Not available (geo lookup blocked)',
+      timezone: 'Unknown',
+      latitude: 0,
+      longitude: 0,
+      vpnOrProxy: null,
+      source: 'ipify.org',
+      ipv4,
+      ipv6,
+    };
   }
 
   return null;
@@ -209,7 +328,7 @@ export function getCanvasFingerprint(): string {
 
 // FNV-1a in two passes (forward + reverse) for a 16-hex-char digest.
 // Not cryptographic — just a stable, readable identifier.
-function hashString(str: string): string {
+export function hashString(str: string): string {
   const fnv = (s: string): string => {
     let hash = 0x811c9dc5;
     for (let i = 0; i < s.length; i++) {
@@ -226,13 +345,13 @@ export function getWebGLInfo(): WebGLInfo {
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-    
+
     if (!gl) {
       return { vendor: 'Not available', renderer: 'Not available', available: false, unmasked: false };
     }
 
     const debugInfo = (gl as WebGLRenderingContext).getExtension('WEBGL_debug_renderer_info');
-    
+
     if (debugInfo) {
       return {
         vendor: (gl as WebGLRenderingContext).getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) || 'Unknown',
@@ -253,25 +372,26 @@ export function getWebGLInfo(): WebGLInfo {
   }
 }
 
-// RFC 1918 / link-local / loopback IPv4 and private/link-local/loopback IPv6
-function normalizeIP(ip: string): string {
-  return ip.trim().replace(/^\[/, '').replace(/\]$/, '').split('%')[0];
-}
-
-function isPrivateIP(ip: string): boolean {
+// RFC 1918 / link-local / loopback IPv4 and private/link-local/loopback/documentation IPv6
+export function isPrivateIP(ip: string): boolean {
   const host = normalizeIP(ip);
-  if (host.includes(':')) {
-    const v6 = host.toLowerCase();
+  const mapped = unwrapIPv4Mapped(host);
+  const target = mapped ?? host;
+
+  if (target.includes(':')) {
+    const v6 = target.toLowerCase();
     return (
+      v6 === '::' ||
       v6 === '::1' ||
-      v6.startsWith('fe80:') ||
+      /^fe[89ab][0-9a-f]:/.test(v6) ||
       v6.startsWith('fc') ||
-      v6.startsWith('fd')
+      v6.startsWith('fd') ||
+      /^0?100::/.test(v6) ||
+      /^2001:0?db8:/.test(v6)
     );
   }
-  const parts = host.split('.').map(Number);
-  if (parts.length !== 4 || parts.some(n => Number.isNaN(n) || n < 0 || n > 255)) return false;
-  const [a, b] = parts;
+  if (!isValidIPv4(target)) return false;
+  const [a, b] = target.split('.').map(Number);
   return (
     a === 10 ||
     a === 127 ||
@@ -284,18 +404,31 @@ function isPrivateIP(ip: string): boolean {
 
 // Carrier-grade NAT (RFC 6598): 100.64.0.0/10. Shared by many subscribers
 // behind an ISP; not a globally routable address, so not a public IP leak.
-function isCgnatIP(ip: string): boolean {
-  if (ip.includes(':')) return false;
-  const parts = ip.split('.').map(Number);
-  if (parts.length !== 4) return false;
-  const [a, b] = parts;
+export function isCgnatIP(ip: string): boolean {
+  const host = normalizeIP(ip);
+  const target = unwrapIPv4Mapped(host) ?? host;
+  if (!isValidIPv4(target)) return false;
+  const [a, b] = target.split('.').map(Number);
   return a === 100 && b >= 64 && b <= 127;
 }
 
-function iceAddress(candidate: RTCIceCandidate): string | null {
-  const ext = candidate as RTCIceCandidate & { address?: string | null };
-  const raw = ext.address || (candidate.candidate.split(' ').length >= 5 ? candidate.candidate.split(' ')[4] : null);
-  return raw ? normalizeIP(raw) : null;
+function iceAddresses(candidate: RTCIceCandidate): string[] {
+  const ext = candidate as RTCIceCandidate & { address?: string | null; relatedAddress?: string | null };
+  const found: string[] = [];
+  const parts = candidate.candidate ? candidate.candidate.trim().split(/\s+/) : [];
+  const primary = ext.address || (parts.length >= 5 ? parts[4] : null);
+  if (primary) found.push(normalizeIP(primary));
+
+  let related = ext.relatedAddress ?? null;
+  if (!related) {
+    const raddrIdx = parts.indexOf('raddr');
+    if (raddrIdx !== -1 && parts[raddrIdx + 1]) {
+      related = parts[raddrIdx + 1];
+    }
+  }
+  if (related) found.push(normalizeIP(related));
+
+  return found.filter(addr => addr && addr !== '0.0.0.0' && addr !== '::');
 }
 
 // Detect WebRTC leaks
@@ -342,6 +475,8 @@ export async function getWebRTCInfo(signal?: AbortSignal): Promise<WebRTCInfo> {
         settled = true;
         signal?.removeEventListener('abort', finish);
         clearTimeout(timeout);
+        pc.onicecandidate = null;
+        pc.onicegatheringstatechange = null;
         pc.close();
         result.localIPs = Array.from(localIPs);
         result.publicIPs = Array.from(publicIPs);
@@ -353,28 +488,35 @@ export async function getWebRTCInfo(signal?: AbortSignal): Promise<WebRTCInfo> {
 
       const timeout = setTimeout(finish, 3000);
       signal?.addEventListener('abort', finish, { once: true });
-      if (signal?.aborted) finish();
+      if (signal?.aborted) {
+        finish();
+        return;
+      }
+
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === 'complete') {
+          finish();
+        }
+      };
 
       pc.onicecandidate = (event) => {
-        if (!event.candidate) {
+        // Browsers signal end-of-candidates with either a null candidate OR an
+        // RTCIceCandidate whose candidate SDP string is empty.
+        if (!event.candidate || !event.candidate.candidate) {
           finish();
           return;
         }
 
-        const ip = iceAddress(event.candidate);
-        if (!ip) return;
-
-        if (/\.local$/i.test(ip) || ip.includes('.local')) {
-          mdns.add(ip);
-          return;
-        }
-
-        if (isPrivateIP(ip)) {
-          localIPs.add(ip);
-        } else if (isCgnatIP(ip)) {
-          cgnatIPs.add(ip);
-        } else {
-          publicIPs.add(ip);
+        for (const ip of iceAddresses(event.candidate)) {
+          if (/\.local$/i.test(ip)) {
+            mdns.add(ip);
+          } else if (isPrivateIP(ip)) {
+            localIPs.add(ip);
+          } else if (isCgnatIP(ip)) {
+            cgnatIPs.add(ip);
+          } else if (isValidIP(ip)) {
+            publicIPs.add(ip);
+          }
         }
       };
     });
@@ -540,7 +682,7 @@ export function getUserAgent(): string {
 }
 
 // Parse user agent for display
-export function parseUserAgent(ua: string) {
+export function parseUserAgent(ua: string, maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0) {
   let browser = 'Unknown';
   let os = 'Unknown';
 
@@ -557,7 +699,7 @@ export function parseUserAgent(ua: string) {
   else if (ua.includes('iPhone') || ua.includes('iPad') || ua.includes('iPod')) os = 'iOS';
   else if (ua.includes('Windows NT 10')) os = 'Windows 10/11 (the UA cannot distinguish them)';
   else if (ua.includes('Windows')) os = 'Windows';
-  else if (ua.includes('Mac OS X')) os = navigator.maxTouchPoints > 1 ? 'iPadOS (reports as macOS)' : 'macOS';
+  else if (ua.includes('Mac OS X')) os = maxTouchPoints > 1 ? 'iPadOS (reports as macOS)' : 'macOS';
   else if (ua.includes('CrOS')) os = 'ChromeOS';
   else if (ua.includes('Linux')) os = 'Linux';
 
@@ -708,7 +850,7 @@ export async function getSpeechVoices(): Promise<{ count: number; names: string[
         resolve(read());
       };
       window.speechSynthesis.addEventListener('voiceschanged', finish);
-      setTimeout(finish, 800);
+      setTimeout(finish, 200);
     });
   }
   return { count: names.length, names: names.slice(0, 8) };
@@ -763,9 +905,11 @@ export async function getClientHints(): Promise<ClientHintsInfo> {
     return { supported: false, brands: [], mobile: null, platform: null, platformVersion: null, architecture: null, model: null, fullVersion: null };
   }
 
+  const isGreaseBrand = (brand: string) => /not[\s_-]?a[\s_-]?brand/i.test(brand) || brand.includes('Not');
+
   const result: ClientHintsInfo = {
     supported: true,
-    brands: uad.brands.filter(b => !b.brand.includes('Not')).map(b => `${b.brand} ${b.version}`),
+    brands: uad.brands.filter(b => !isGreaseBrand(b.brand)).map(b => `${b.brand} ${b.version}`),
     mobile: uad.mobile,
     platform: uad.platform,
     platformVersion: null,
@@ -775,11 +919,19 @@ export async function getClientHints(): Promise<ClientHintsInfo> {
   };
 
   try {
-    const high = await uad.getHighEntropyValues(['platformVersion', 'architecture', 'model', 'uaFullVersion']);
-    result.platformVersion = (high.platformVersion as string) || null;
+    const high = await uad.getHighEntropyValues(['platformVersion', 'architecture', 'model', 'fullVersionList', 'uaFullVersion']);
+    const pv = typeof high.platformVersion === 'string' ? high.platformVersion.trim() : '';
+    // Chromium on Linux returns '0.0.0' because kernel versions aren't exposed via UA-CH
+    result.platformVersion = pv && pv !== '0.0.0' ? pv : null;
     result.architecture = (high.architecture as string) || null;
     result.model = (high.model as string) || null;
-    result.fullVersion = (high.uaFullVersion as string) || null;
+
+    const fullList = Array.isArray(high.fullVersionList)
+      ? (high.fullVersionList as { brand?: string; version?: string }[])
+          .filter(b => b.brand && !isGreaseBrand(b.brand) && b.version)
+          .map(b => `${b.brand} ${b.version}`)
+      : [];
+    result.fullVersion = fullList.length > 0 ? fullList.join(', ') : ((high.uaFullVersion as string) || null);
   } catch {
     // high-entropy values denied — low-entropy data above is still valid
   }
@@ -862,7 +1014,129 @@ export interface SpeedTestResult {
   status: 'pending' | 'testing' | 'done' | 'error';
 }
 
-// Test latency to a server
+export interface PrivacyData {
+  ipInfo: IPInfo | null;
+  fingerprint: string;
+  canvasFingerprint: string;
+  webgl: WebGLInfo;
+  webrtc: WebRTCInfo;
+  fonts: string[];
+  adBlocker: boolean;
+  cookies: { enabled: boolean; firstPartyWrite: string; thirdParty: string };
+  screen: ScreenInfo;
+  locale: LocaleInfo;
+  userAgent: string;
+  parsedUA: { browser: string; os: string };
+  speedTests: SpeedTestResult[];
+  connection: ConnectionInfo | null;
+  hardware: HardwareInfo;
+  referrer: string;
+  doNotTrack: string;
+  gpc: string;
+  storageEstimate: { quota: number; usage: number; usagePercent: string } | null;
+  audioFingerprint: string;
+  mediaDevices: { audioinput: number; audiooutput: number; videoinput: number; labelsVisible: boolean } | null;
+  permissions: PermissionState_[];
+  clientHints: ClientHintsInfo;
+  preferences: SystemPreferences;
+  battery: { level: number; charging: boolean } | null;
+  fpHistory: FingerprintHistory;
+  webdriver: boolean;
+  pdfViewerEnabled: boolean | null;
+  speechVoices: { count: number; names: string[] } | null;
+}
+
+export interface ExposureSignal {
+  label: string;
+  exposed: boolean;
+  detail: string;
+}
+
+// Honest heuristic, not entropy math: counts which tracking surfaces this
+// browser exposes. Real uniqueness measurement needs a population database
+// (like EFF's Cover Your Tracks); we say so in the UI.
+export function computeExposure(data: PrivacyData): {
+  signals: ExposureSignal[];
+  exposedCount: number;
+  level: 'low' | 'medium' | 'high';
+} {
+  const gpuHardwareVisible = data.webgl.unmasked && !isSoftwareRenderer(data.webgl.renderer);
+  const webrtcState = classifyWebRTC(data.webrtc, data.ipInfo);
+
+  const signals: ExposureSignal[] = [
+    {
+      label: 'Location from your IP',
+      exposed: !!data.ipInfo,
+      detail: !data.ipInfo
+        ? 'Lookup blocked'
+        : data.ipInfo.source === 'ipify.org'
+          ? 'IP visible (city lookup blocked)'
+          : `${data.ipInfo.city}, ${data.ipInfo.country}`,
+    },
+    {
+      label: 'Reusable device nickname',
+      exposed: data.fingerprint !== 'Unable to generate',
+      detail: data.fpHistory.matches === true ? 'Matched your previous visit' : 'Generated this visit',
+    },
+    {
+      label: 'Hidden drawing test works',
+      exposed: data.canvasFingerprint !== 'Not available',
+      detail: data.canvasFingerprint !== 'Not available' ? 'Sites can read a drawing ID' : 'Blocked or unavailable',
+    },
+    {
+      label: 'Silent sound test works',
+      exposed: data.audioFingerprint !== 'Not available',
+      detail: data.audioFingerprint !== 'Not available' ? 'Sites can read a sound ID' : 'Blocked or unavailable',
+    },
+    {
+      label: 'Graphics card name visible',
+      exposed: gpuHardwareVisible,
+      detail: gpuHardwareVisible
+        ? 'Chip name is readable'
+        : data.webgl.unmasked
+          ? 'Software renderer only'
+          : data.webgl.available
+            ? 'Generic name only'
+            : 'Graphics info unavailable',
+    },
+    {
+      label: 'Real IP leaks through calls',
+      exposed: webrtcState === 'vpn-leak',
+      detail:
+        webrtcState === 'vpn-leak'
+          ? 'Different public IP leaked'
+          : webrtcState === 'public-same'
+            ? 'Same IP as page (STUN active)'
+            : 'No public address leaked',
+    },
+    {
+      label: 'Fonts can be listed',
+      exposed: data.fonts.length > 5,
+      detail: `${data.fonts.length} fonts detected`,
+    },
+    {
+      label: 'Memory size is readable',
+      exposed: data.hardware.deviceMemory != null,
+      detail: data.hardware.deviceMemory != null ? 'CPU cores + RAM readable' : 'RAM hidden (cores still visible)',
+    },
+    {
+      label: 'Chrome shared extra details',
+      exposed: data.clientHints.platformVersion != null,
+      detail: data.clientHints.platformVersion != null ? 'Exact OS version readable' : 'Not available',
+    },
+    {
+      label: 'No “don’t sell my data” signal',
+      exposed: data.gpc !== 'Enabled',
+      detail: data.gpc === 'Enabled' ? 'Don’t-sell signal on' : 'Don’t-sell signal off or unsupported',
+    },
+  ];
+  const exposedCount = signals.filter(s => s.exposed).length;
+  const level = exposedCount <= 3 ? 'low' : exposedCount <= 6 ? 'medium' : 'high';
+  return { signals, exposedCount, level };
+}
+
+// Test latency to a server. cache: 'no-store' bypasses the local browser cache
+// without appending random query strings that would bust remote CDN edge caches.
 async function testLatency(url: string, signal?: AbortSignal): Promise<number | null> {
   try {
     const start = performance.now();
@@ -910,13 +1184,13 @@ export async function runSpeedTests(
 
     // Warm-up request so DNS resolution and TLS handshake don't inflate
     // the first measurement, then run 3 tests and take the median.
-    await testLatency(servers[i].url + '?warmup=' + Date.now(), signal);
+    await testLatency(servers[i].url, signal);
     if (signal?.aborted) return results;
 
     const latencies: number[] = [];
     for (let j = 0; j < 3; j++) {
       if (signal?.aborted) return results;
-      const latency = await testLatency(servers[i].url + '?t=' + Date.now(), signal);
+      const latency = await testLatency(servers[i].url, signal);
       if (latency !== null) {
         latencies.push(latency);
       }

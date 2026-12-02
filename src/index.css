@@ -47,8 +47,16 @@
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 1.5rem;
+  margin-bottom: 0.5rem;
   letter-spacing: -0.02em;
+}
+
+.section-sub {
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+  max-width: 780px;
+  margin-bottom: 1.5rem;
+  line-height: 1.6;
 }
 
 * {
@@ -238,6 +246,7 @@ body {
 
 /* Card */
 .card {
+  position: relative;
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: 1rem;
@@ -322,8 +331,10 @@ body {
   left: 50%;
   transform: translateX(-50%);
   width: 240px;
+  max-width: calc(100vw - 2rem);
   padding: 0.5rem 0.75rem;
   font-size: 0.75rem;
+  font-weight: 400;
   line-height: 1.4;
   color: var(--text-primary);
   background: var(--bg-card);
@@ -334,7 +345,7 @@ body {
   visibility: hidden;
   opacity: 0;
   transition: visibility 0.15s, opacity 0.15s;
-  z-index: 10;
+  z-index: 20;
   pointer-events: none;
 }
 
@@ -346,6 +357,24 @@ body {
   margin-left: -4px;
   border: 4px solid transparent;
   border-top-color: var(--border-color);
+}
+
+@media (max-width: 520px) {
+  .info-trigger {
+    position: static;
+  }
+  .info-tooltip {
+    left: 1rem;
+    right: 1rem;
+    top: 3.75rem;
+    bottom: auto;
+    width: auto;
+    max-width: none;
+    transform: none;
+  }
+  .info-tooltip::after {
+    display: none;
+  }
 }
 
 .info-trigger:hover .info-tooltip,
@@ -803,56 +832,6 @@ body {
   text-underline-offset: 0.2em;
 }
 
-/* VPN Section */
-.vpn-section {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  border: 1px solid var(--border-color);
-  border-radius: 1rem;
-  padding: 2rem;
-  text-align: center;
-  margin-top: 2rem;
-}
-
-.vpn-section h2 {
-  font-size: 1.5rem;
-  margin-bottom: 0.75rem;
-}
-
-.vpn-section p {
-  color: var(--text-secondary);
-  margin-bottom: 1.5rem;
-  max-width: 500px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.vpn-links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 1rem;
-}
-
-.vpn-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  background: var(--bg-card);
-  border: 1px solid var(--border-color);
-  border-radius: 0.5rem;
-  color: var(--text-primary);
-  text-decoration: none;
-  font-weight: 500;
-  transition: all 0.2s ease;
-}
-
-.vpn-link:hover {
-  border-color: var(--accent);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-}
-
 /* Footer */
 .footer {
   background: var(--bg-primary);
@@ -906,21 +885,27 @@ body {
 }
 
 .card {
-  animation: fadeIn 0.3s ease forwards;
+  animation: fadeIn 0.3s ease both;
 }
 
-.cards-grid .card:nth-child(1) { animation-delay: 0.05s; }
-.cards-grid .card:nth-child(2) { animation-delay: 0.1s; }
-.cards-grid .card:nth-child(3) { animation-delay: 0.15s; }
-.cards-grid .card:nth-child(4) { animation-delay: 0.2s; }
-.cards-grid .card:nth-child(5) { animation-delay: 0.25s; }
-.cards-grid .card:nth-child(6) { animation-delay: 0.3s; }
-.cards-grid .card:nth-child(7) { animation-delay: 0.35s; }
-.cards-grid .card:nth-child(8) { animation-delay: 0.4s; }
-.cards-grid .card:nth-child(9) { animation-delay: 0.45s; }
-.cards-grid .card:nth-child(10) { animation-delay: 0.5s; }
-.cards-grid .card:nth-child(11) { animation-delay: 0.55s; }
-.cards-grid .card:nth-child(12) { animation-delay: 0.6s; }
+.cards-grid .card:nth-child(1) { animation-delay: 0.03s; }
+.cards-grid .card:nth-child(2) { animation-delay: 0.06s; }
+.cards-grid .card:nth-child(3) { animation-delay: 0.09s; }
+.cards-grid .card:nth-child(4) { animation-delay: 0.12s; }
+.cards-grid .card:nth-child(5) { animation-delay: 0.15s; }
+.cards-grid .card:nth-child(6) { animation-delay: 0.18s; }
+.cards-grid .card:nth-child(7) { animation-delay: 0.21s; }
+.cards-grid .card:nth-child(8) { animation-delay: 0.24s; }
+.cards-grid .card:nth-child(9) { animation-delay: 0.27s; }
+.cards-grid .card:nth-child(10) { animation-delay: 0.30s; }
+.cards-grid .card:nth-child(11) { animation-delay: 0.33s; }
+.cards-grid .card:nth-child(12) { animation-delay: 0.36s; }
+.cards-grid .card:nth-child(13) { animation-delay: 0.39s; }
+.cards-grid .card:nth-child(14) { animation-delay: 0.42s; }
+.cards-grid .card:nth-child(15) { animation-delay: 0.45s; }
+.cards-grid .card:nth-child(16) { animation-delay: 0.48s; }
+.cards-grid .card:nth-child(17) { animation-delay: 0.51s; }
+.cards-grid .card:nth-child(n+18) { animation-delay: 0.54s; }
 
 @media (prefers-reduced-motion: reduce) {
   html {

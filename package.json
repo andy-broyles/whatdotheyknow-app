@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "test": "node --test tests/privacy.test.ts",
     "preview": "vite preview"
   },
   "devDependencies": {
@@ -13,7 +14,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.2",
     "typescript": "~5.9.3",
-    "vite": "^7.2.4"
+    "vite": "^7.3.8"
   },
   "dependencies": {
     "@fingerprintjs/fingerprintjs": "^5.0.1",

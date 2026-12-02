@@ -1,51 +1,11 @@
 import type { ReactNode } from 'react';
 import { SignalCard } from './SignalCard';
-import type {
-  IPInfo,
-  WebRTCInfo,
-  WebGLInfo,
-  ConnectionInfo,
-  SpeedTestResult,
-  ClientHintsInfo,
-  PermissionState_,
-  FingerprintHistory,
-  ScreenInfo,
-  LocaleInfo,
-  HardwareInfo,
-  SystemPreferences,
+import {
+  classifyWebRTC,
+  type PrivacyData,
 } from '../utils/privacy';
 
-export interface PrivacyData {
-  ipInfo: IPInfo | null;
-  fingerprint: string;
-  canvasFingerprint: string;
-  webgl: WebGLInfo;
-  webrtc: WebRTCInfo;
-  fonts: string[];
-  adBlocker: boolean;
-  cookies: { enabled: boolean; firstPartyWrite: string; thirdParty: string };
-  screen: ScreenInfo;
-  locale: LocaleInfo;
-  userAgent: string;
-  parsedUA: { browser: string; os: string };
-  speedTests: SpeedTestResult[];
-  connection: ConnectionInfo | null;
-  hardware: HardwareInfo;
-  referrer: string;
-  doNotTrack: string;
-  gpc: string;
-  storageEstimate: { quota: number; usage: number; usagePercent: string } | null;
-  audioFingerprint: string;
-  mediaDevices: { audioinput: number; audiooutput: number; videoinput: number; labelsVisible: boolean } | null;
-  permissions: PermissionState_[];
-  clientHints: ClientHintsInfo;
-  preferences: SystemPreferences;
-  battery: { level: number; charging: boolean } | null;
-  fpHistory: FingerprintHistory;
-  webdriver: boolean;
-  pdfViewerEnabled: boolean | null;
-  speechVoices: { count: number; names: string[] } | null;
-}
+export type { PrivacyData };
 
 const PERMISSION_LABELS: Record<string, string> = {
   geolocation: 'Location',
@@ -331,37 +291,54 @@ export function SignalsGrid({
         icon={<Icon><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></Icon>}
         iconTone="red"
         title="Real IP leak (video calls)"
-        info="We briefly start a fake video-call connection using Google’s STUN server (stun.l.google.com). The addresses that pop up (ICE candidates) can include IPs. Only a public, globally routable IP counts as a leak. Home-network IPs, .local names (mDNS), and shared-provider addresses (CGNAT, 100.64.0.0/10) are visible to scripts but do not identify you on the public internet."
-        status={!loading ? (
-          <span className={`card-status ${data?.webrtc.leaking ? 'status-danger' : 'status-safe'}`}>
-            {data?.webrtc.leaking ? 'Public IP exposed' : 'No leak'}
-          </span>
-        ) : undefined}
+        info="We briefly start a fake video-call connection using Google’s STUN server (stun.l.google.com). The addresses that pop up (ICE candidates) can include IPs. We compare any public IP against the address this page already sees over HTTP: only a different public IP means a VPN or proxy leak. Home-network IPs, .local names (mDNS), and shared-provider addresses (CGNAT, 100.64.0.0/10) do not identify you on the public internet."
+        status={!loading && data ? (() => {
+          const state = classifyWebRTC(data.webrtc, data.ipInfo);
+          if (state === 'vpn-leak') return <span className="card-status status-danger">Different IP exposed</span>;
+          if (state === 'public-same') return <span className="card-status status-warning">STUN active (same IP)</span>;
+          return <span className="card-status status-safe">No public IP</span>;
+        })() : undefined}
         explanation="The feature that makes video calls work (WebRTC) can reveal your real public internet address even when a VPN is on. The important check is whether that address differs from the one this page already sees. Modern browsers hide home-network IPs behind .local names. Shared-provider addresses (CGNAT) are used by many customers at once, so they are not a public leak."
         tip={<>A good VPN app also covers video-call traffic. Check this card while connected. uBlock Origin has a “prevent WebRTC IP leak” setting; Firefox can turn WebRTC off entirely via <code>media.peerconnection.enabled</code>.</>}
         loading={loading}
         loadingLabel="Testing leak..."
       >
-        {data?.webrtc.leaking ? (
-          <>
-            <div className="card-value" style={{ color: 'var(--danger)' }}>
-              Public IP exposed via video calls
-            </div>
-            {data.ipInfo && data.webrtc.publicIPs.some(ip =>
-              ip !== data.ipInfo!.ip && ip !== data.ipInfo!.ipv4 && ip !== data.ipInfo!.ipv6) && (
-              <p style={{ fontSize: '0.8125rem', color: 'var(--danger)', margin: '0 0 0.5rem' }}>
-                This address is not the same one the page already sees. A VPN that doesn’t cover video calls can cause that.
-              </p>
-            )}
-            <div className="list-items">
-              {data.webrtc.publicIPs.map((ip, i) => (
-                <span key={i} className="list-item">{ip}</span>
-              ))}
-            </div>
-          </>
-        ) : (
-          <div className="card-value" style={{ color: 'var(--success)' }}>No public IP exposed</div>
-        )}
+        {data && (() => {
+          const state = classifyWebRTC(data.webrtc, data.ipInfo);
+          if (state === 'vpn-leak') {
+            return (
+              <>
+                <div className="card-value" style={{ color: 'var(--danger)' }}>
+                  Different public IP exposed via video calls
+                </div>
+                <p style={{ fontSize: '0.8125rem', color: 'var(--danger)', margin: '0 0 0.5rem' }}>
+                  This address is not the same one the page already sees over HTTP. A VPN or proxy that doesn’t cover video calls can cause that.
+                </p>
+                <div className="list-items">
+                  {data.webrtc.publicIPs.map((ip, i) => (
+                    <span key={i} className="list-item">{ip}</span>
+                  ))}
+                </div>
+              </>
+            );
+          }
+          if (state === 'public-same') {
+            return (
+              <>
+                <div className="card-value">Same public IP as your connection</div>
+                <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0 0 0.5rem' }}>
+                  Video-call discovery (STUN) is active, and it only saw the same internet address this page already uses. Re-check here when connected to a VPN.
+                </p>
+                <div className="list-items">
+                  {data.webrtc.publicIPs.map((ip, i) => (
+                    <span key={i} className="list-item">{ip}</span>
+                  ))}
+                </div>
+              </>
+            );
+          }
+          return <div className="card-value" style={{ color: 'var(--success)' }}>No public IP exposed</div>;
+        })()}
         {data && (data.webrtc.localIPs.length > 0 || data.webrtc.mdnsCandidates.length > 0 || data.webrtc.cgnatIPs.length > 0) && (
           <>
             <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0.5rem 0 0.25rem' }}>

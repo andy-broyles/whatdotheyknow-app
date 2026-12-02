@@ -4,17 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
-    <script>
-      try {
-        if (localStorage.getItem('wdtk-theme') === 'light') {
-          document.documentElement.setAttribute('data-theme', 'light');
-        }
-      } catch (e) {}
-    </script>
+    <script>try{if(localStorage.getItem('wdtk-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch{}</script>
 
-    <!-- Primary Meta Tags (SEO) - per Google SEO Starter Guide -->
-    <title>What Does the Internet Know About Me? Free Browser Check</title>
-    <meta name="description" content="Live test, not an article. See what every website can learn from one visit: where you are, your device, and a nickname that can follow you. Free. We don't keep your report." />
+    <!-- Primary Meta Tags (SEO) -->
+    <title>What Does the Internet Know About Me? See What Sites See</title>
+    <meta name="description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test—nothing stored or tracked." />
     <link rel="canonical" href="https://whatdotheyknow.app/" />
 
     <!-- Robots: allow indexing -->
@@ -24,8 +18,8 @@
     <!-- Open Graph / Social -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://whatdotheyknow.app/" />
-    <meta property="og:title" content="What Does the Internet Know About Me? Free Browser Check" />
-    <meta property="og:description" content="Live test, not an article. See what every website can learn from one visit: where you are, your device, and a nickname that can follow you. Free. We don't keep your report." />
+    <meta property="og:title" content="What Does the Internet Know About Me? See What Sites See" />
+    <meta property="og:description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test—nothing stored or tracked." />
     <meta property="og:image" content="https://whatdotheyknow.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -35,14 +29,14 @@
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="What Does the Internet Know About Me? Free Browser Check" />
-    <meta name="twitter:description" content="Live test, not an article. See what every website can learn from one visit: where you are, your device, and a nickname that can follow you. Free. We don't keep your report." />
+    <meta name="twitter:title" content="What Does the Internet Know About Me? See What Sites See" />
+    <meta name="twitter:description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test—nothing stored or tracked." />
     <meta name="twitter:image" content="https://whatdotheyknow.app/og-image.png" />
 
     <!-- Favicon -->
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
-    <!-- Structured Data (JSON-LD) for rich results -->
+    <!-- Structured Data (JSON-LD) for search & answer engines -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -50,18 +44,22 @@
         {
           "@type": "WebApplication",
           "name": "What Do They Know?",
-          "alternateName": "What Does the Internet Know About Me",
+          "alternateName": [
+            "What Does the Internet Know About Me",
+            "See What the Internet Knows About You"
+          ],
           "url": "https://whatdotheyknow.app/",
-          "description": "Live browser privacy check. See what every website can learn from one visit: where you are, your device, and a nickname that can follow you. We don't keep your report.",
+          "description": "See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test in your browser—nothing stored or tracked.",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Any",
+          "isAccessibleForFree": true,
           "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
           "featureList": [
-            "Location from your IP",
-            "Device nickname (browser fingerprint)",
-            "Hidden drawing and silent sound tests",
-            "Real IP leak via video calls (WebRTC)",
-            "Fonts, hardware, and extra Chrome details"
+            "IPv4 and IPv6 location and ISP lookup",
+            "Browser fingerprint (cookie-free device nickname)",
+            "Canvas and silent audio fingerprint tests",
+            "WebRTC real IP leak check",
+            "WebGL GPU, installed fonts, hardware, and Chrome Client Hints"
           ]
         },
         {
@@ -72,7 +70,7 @@
               "name": "What does the internet know about me?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Any website you visit can see roughly where you are (from your IP address) and a nickname built from how your computer looks online: screen, fonts, graphics chip, timezone, language, and more. You are not asked for permission. This page runs those same checks in your browser and shows the result. We don't keep a copy of the report. Your browser may remember this nickname and your light/dark choice on this device; you can clear that here."
+                "text": "Any website you visit can see roughly where you are (from your IP address) and a nickname (browser fingerprint) built from how your computer looks online: screen, fonts, graphics chip, timezone, language, and more. You are not asked for permission. This page runs those same checks in your browser and shows the result. We don't keep a copy of the report."
               }
             },
             {
@@ -80,7 +78,7 @@
               "name": "What information does my browser reveal to websites?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Your internet address and provider, a stable nickname for this browser, hidden drawing and silent-sound tests, your graphics card model, a sample of installed fonts, processor cores and memory, screen size, timezone, language, extra Chrome details (exact Windows/macOS version), whether cookies work, and whether a video-call feature can reveal your real IP even on a VPN."
+                "text": "Your internet address (IPv4 and IPv6) and provider, a stable browser fingerprint, hidden canvas drawing and silent-sound hashes, your graphics card model, a sample of installed fonts, processor cores and memory, screen size, timezone, language, extra Chrome Client Hints (exact Windows/macOS version), cookie capability, and whether WebRTC exposes a different public IP."
               }
             },
             {
@@ -88,7 +86,7 @@
               "name": "What does every website know about you?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "A typical site you have never logged into can see your internet provider, rough location, what kind of device you have, and enough clues to recognize you next time without cookies. It cannot see your name, email, or files unless you type them. The report above is that just-visiting data."
+                "text": "A typical site you have never logged into can see your internet provider, rough location, what kind of device you have, and enough clues to recognize you next time without cookies. It cannot see your name, email, or files unless you type them."
               }
             },
             {
@@ -96,15 +94,23 @@
               "name": "What every browser knows about you?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Your browser tells every site your screen size, timezone, language, a sample of fonts, and often your graphics chip. Chrome also shares extra details like the exact Windows or macOS version. This page lists those clues. Names and files stay off-limits unless you type them."
+                "text": "Your browser tells every site your screen size, timezone, language, a sample of fonts, and often your graphics chip. Chrome also shares extra details like the exact Windows or macOS version. Names and files stay off-limits unless you type them."
               }
             },
             {
               "@type": "Question",
-              "name": "Is there a website that knows everything about you?",
+              "name": "What is the website that knows everything about you?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "No site knows everything. Search results that claim that are usually a live check of what a page can see from one visit, not your accounts or private files. This page is that kind of check: location from your IP, device details, and a nickname that can follow you. It is not a people-search or data-broker lookup."
+                "text": "No legitimate website knows everything about you from a link click. Viral posts about a website that knows everything about you usually refer to a live browser-leak test like this one that displays what any site can see from one visit: your IP location, internet provider, device specs, and browser fingerprint. It is not a people-search or data-broker record."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How do sites figure out who you are (or who sites think you are)?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "From a single visit, a site sees technical clues: your city and internet provider, operating system, graphics card, language list, dark mode, ad blocker, and a device fingerprint. When ad networks embed trackers across thousands of sites and match that same fingerprint everywhere, they infer your habits, interests, and rough demographic profile."
               }
             },
             {
@@ -120,7 +126,7 @@
               "name": "Can I stop websites from fingerprinting me?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Two things work: look like everyone else (Tor Browser) or look different every time (Brave slightly randomizes drawings, sound, and graphics per site). An ad blocker such as uBlock Origin, or Firefox's tracking protection, stops most companies from collecting the nickname. Deleting cookies does not change it."
+                "text": "Two things work: look like everyone else (Tor Browser) or look different every time (Brave slightly randomizes drawings, sound, and graphics per site). An ad blocker such as uBlock Origin, or Firefox's tracking protection, stops most companies from collecting the fingerprint. Deleting cookies does not change it."
               }
             }
           ]
@@ -130,27 +136,57 @@
     </script>
 
     <style>
-      :root{--bg-p:#000;--bg-s:#111;--text-p:#fff;--text-s:#d4d4d4;--border:rgba(255,255,255,.12);--accent:#818cf8}
-      [data-theme=light]{--bg-p:#fff;--bg-s:#f4f4f4;--text-p:#000;--text-s:#262626;--border:rgba(0,0,0,.12);--accent:#4f46e5}
+      :root{--bg-p:#000;--bg-s:#111;--text-p:#fff;--text-s:#d4d4d4;--text-m:#a3a3a3;--border:rgba(255,255,255,.12);--accent:#818cf8;--ok:#4ade80}
+      [data-theme=light]{--bg-p:#fff;--bg-s:#f4f4f4;--text-p:#000;--text-s:#262626;--text-m:#525252;--border:rgba(0,0,0,.12);--accent:#4f46e5;--ok:#16a34a}
       *{margin:0;padding:0;box-sizing:border-box}
       body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-p);color:var(--text-p);line-height:1.6;min-height:100vh}
       #root{min-height:100vh;display:flex;flex-direction:column}
       .container{max-width:1200px;margin:0 auto;padding:0 1rem;width:100%}
       .header{background:var(--bg-p);border-bottom:1px solid var(--border);padding:1rem 0;position:sticky;top:0;z-index:100}
+      @media (max-width:640px){.header{position:static}}
       .header-content,.hero{display:flex}.header-content{justify-content:space-between;align-items:center;gap:1rem}
+      .logo{display:flex;align-items:center;gap:.75rem;font-weight:700;font-size:1.25rem;color:var(--text-p);text-decoration:none}
+      .logo-icon{width:36px;height:36px}
       .hero{flex-direction:column;text-align:center;padding:3rem 0 2rem;background:radial-gradient(ellipse 70% 55% at 50% -20%,rgba(99,102,241,.22),transparent 60%),var(--bg-p)}
       .hero h1{font-size:clamp(1.75rem,5vw,2.75rem);font-weight:800;letter-spacing:-.03em;margin-bottom:1rem;color:var(--text-p)}
       .hero p{color:var(--text-s);font-size:1.125rem;max-width:600px;margin:0 auto 1.5rem}
-      .loading{display:flex;align-items:center;gap:.5rem;color:var(--text-s)}
+      .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid var(--ok);border-radius:2rem;color:var(--ok);font-size:.875rem;font-weight:500;margin:0 auto}
+      .main{flex:1;padding:2rem 0}
+      .section-heading{font-size:1.5rem;font-weight:700;margin-bottom:.5rem;letter-spacing:-.02em}
+      .section-sub{font-size:.9375rem;color:var(--text-m);max-width:780px;margin-bottom:1.5rem}
+      .loading{display:flex;align-items:center;gap:.5rem;color:var(--text-m)}
       .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
       @keyframes spin{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Pre-rendered semantic shell for instant LCP & first-wave crawler indexing; replaced cleanly by React on mount -->
+      <header class="header">
+        <div class="container header-content">
+          <a href="/" class="logo" aria-label="What Do They Know? Home">What Do They Know?</a>
+        </div>
+      </header>
+      <section class="hero">
+        <div class="container">
+          <h1>What does the internet know about me?</h1>
+          <p>See what the internet knows about you from a single visit: roughly where you are, what device and browser you’re on, and a fingerprint (“nickname”) that can follow you without cookies.</p>
+          <div class="privacy-badge">These checks run in your browser. Nothing is tracked or stored.</div>
+        </div>
+      </section>
+      <main class="main">
+        <div class="container">
+          <h2 class="section-heading">What information your browser reveals to every website</h2>
+          <p class="section-sub">Every site you open can see your IP address and rough location, internet provider, browser fingerprint, graphics chip, installed fonts, screen size, hardware, cookies, and whether WebRTC exposes a different public IP.</p>
+          <div class="loading"><div class="spinner"></div> Running live browser checks…</div>
+        </div>
+      </main>
+    </div>
     <noscript>
-      <p>What Do They Know? is a free live privacy check. Enable JavaScript to see what every website can learn from one visit: where you are, your device, and a nickname that can follow you. We don't keep your report.</p>
+      <div class="container" style="padding:1.5rem 1rem">
+        <p><strong>Enable JavaScript to run the live check.</strong> Without JavaScript, websites can still see your IP address, rough location, internet provider, and User-Agent header, while script-based fingerprinting (canvas, audio, WebGL GPU, font enumeration, Client Hints, and WebRTC IP checks) cannot run.</p>
+      </div>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

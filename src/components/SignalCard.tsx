@@ -1,15 +1,26 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 type IconTone = 'blue' | 'green' | 'yellow' | 'red' | 'purple';
 
 function CardInfo({ text }: { text: string }) {
+  const tooltipId = useId();
   return (
-    <button type="button" className="info-trigger" title="How did we measure this?" aria-label="How did we measure this?">
+    <button
+      type="button"
+      className="info-trigger"
+      aria-label="How did we measure this?"
+      aria-describedby={tooltipId}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          (e.currentTarget as HTMLButtonElement).blur();
+        }
+      }}
+    >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <circle cx="12" cy="12" r="10"/>
         <path d="M12 16v-4M12 8h.01"/>
       </svg>
-      <span className="info-tooltip" role="tooltip">{text}</span>
+      <span id={tooltipId} className="info-tooltip" role="tooltip">{text}</span>
     </button>
   );
 }

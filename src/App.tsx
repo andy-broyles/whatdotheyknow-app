@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { SignalsGrid, type PrivacyData } from './components/SignalsGrid';
+import { SignalsGrid } from './components/SignalsGrid';
 import {
+  type PrivacyData,
   getIPInfo,
   getBrowserFingerprint,
   getCanvasFingerprint,
@@ -31,34 +32,11 @@ import {
   getWebdriver,
   getPdfViewerEnabled,
   getSpeechVoices,
+  computeExposure,
+  classifyWebRTC,
+  maskIP,
+  sanitizeForPdf,
 } from './utils/privacy';
-
-interface ExposureSignal {
-  label: string;
-  exposed: boolean;
-  detail: string;
-}
-
-// Honest heuristic, not entropy math: counts which tracking surfaces this
-// browser exposes. Real uniqueness measurement needs a population database
-// (like EFF's Cover Your Tracks); we say so in the UI.
-function computeExposure(data: PrivacyData): { signals: ExposureSignal[]; exposedCount: number; level: 'low' | 'medium' | 'high' } {
-  const signals: ExposureSignal[] = [
-    { label: 'Location from your IP', exposed: !!data.ipInfo, detail: data.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : 'Lookup blocked' },
-    { label: 'Reusable device nickname', exposed: data.fingerprint !== 'Unable to generate', detail: data.fpHistory.matches === true ? 'Matched your previous visit' : 'Generated this visit' },
-    { label: 'Hidden drawing test works', exposed: data.canvasFingerprint !== 'Not available', detail: 'Sites can read a drawing ID' },
-    { label: 'Silent sound test works', exposed: data.audioFingerprint !== 'Not available', detail: 'Sites can read a sound ID' },
-    { label: 'Graphics card name visible', exposed: data.webgl.unmasked && !/swiftshader|llvmpipe|mesa|basic render/i.test(data.webgl.renderer), detail: data.webgl.unmasked ? 'Chip name is readable' : data.webgl.available ? 'Generic name only' : 'Graphics info unavailable' },
-    { label: 'Real IP leaks through calls', exposed: data.webrtc.leaking, detail: data.webrtc.leaking ? 'Real internet address leaked' : 'No public address leaked' },
-    { label: 'Fonts can be listed', exposed: data.fonts.length > 5, detail: `${data.fonts.length} fonts detected` },
-    { label: 'Memory size is readable', exposed: data.hardware.deviceMemory != null, detail: data.hardware.deviceMemory != null ? 'CPU cores + RAM readable' : 'RAM hidden (cores still visible)' },
-    { label: 'Chrome shared extra details', exposed: data.clientHints.platformVersion != null, detail: data.clientHints.platformVersion != null ? 'Exact OS version readable' : 'Not available' },
-    { label: 'No “don’t sell my data” signal', exposed: data.gpc !== 'Enabled', detail: data.gpc === 'Enabled' ? 'Don’t-sell signal on' : 'Don’t-sell signal off or unsupported' },
-  ];
-  const exposedCount = signals.filter(s => s.exposed).length;
-  const level = exposedCount <= 3 ? 'low' : exposedCount <= 6 ? 'medium' : 'high';
-  return { signals, exposedCount, level };
-}
 
 // Plain link to X's compose page. No X script, no click tracker, no report data.
 const SITE_URL = 'https://whatdotheyknow.app/';
@@ -131,11 +109,12 @@ function App() {
   });
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<PrivacyData | null>(null);
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [copyFeedback, setCopyFeedback] = useState<{ target: 'full' | 'redacted'; status: 'copied' | 'error' } | null>(null);
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [redactDownload, setRedactDownload] = useState(false);
   const collectGen = useRef(0);
   const collectAbort = useRef<AbortController | null>(null);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const collectData = useCallback(async () => {
     collectAbort.current?.abort();
@@ -146,9 +125,13 @@ function App() {
 
     const ua = getUserAgent();
 
-    // Collect all data in parallel where possible
+    // Collect all data in parallel where possible. Dual-stack IPv4/IPv6
+    // enrichment updates ipInfo non-blockingly so broken IPv6 routes don't stall load.
     const [ipInfo, fingerprint, webrtc, adBlocker, audioFingerprint, mediaDevices, permissions, clientHints, battery, speechVoices] = await Promise.all([
-      getIPInfo(ac.signal),
+      getIPInfo(ac.signal, (enrichedIp) => {
+        if (gen !== collectGen.current || ac.signal.aborted) return;
+        setData(prev => prev ? { ...prev, ipInfo: enrichedIp } : null);
+      }),
       getBrowserFingerprint(),
       getWebRTCInfo(ac.signal),
       detectAdBlocker(ac.signal),
@@ -227,7 +210,10 @@ function App() {
 
   useEffect(() => {
     collectData();
-    return () => collectAbort.current?.abort();
+    return () => {
+      collectAbort.current?.abort();
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    };
   }, [collectData]);
 
   useEffect(() => {
@@ -241,16 +227,25 @@ function App() {
     }
   }, [darkMode]);
 
-  // Close the download menu on outside click
+  // Close the download menu on outside click or Escape key
   useEffect(() => {
     if (!downloadMenuOpen) return;
-    const close = (e: MouseEvent) => {
+    const onMouseDown = (e: MouseEvent) => {
       if (!(e.target as Element).closest('.download-menu-wrapper')) {
         setDownloadMenuOpen(false);
       }
     };
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDownloadMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [downloadMenuOpen]);
 
   const handleRefresh = () => {
@@ -263,19 +258,23 @@ function App() {
   // Structured report sections — single source for text, JSON, and PDF output
   const buildSections = (redact: boolean): { heading: string; rows: [string, string][] }[] => {
     if (!data) return [];
-    const maskIP = (ip: string) => {
-      if (!redact) return ip;
-      if (ip.includes(':')) return ip.split(':').slice(0, 2).join(':') + ':xxxx…';
-      return ip.split('.').slice(0, 2).join('.') + '.xxx.xxx';
-    };
+    const mask = (ip: string) => maskIP(ip, redact);
+    const webrtcState = classifyWebRTC(data.webrtc, data.ipInfo);
+    const webrtcSummary =
+      webrtcState === 'vpn-leak'
+        ? 'Different public IP exposed: ' + data.webrtc.publicIPs.map(mask).join(', ')
+        : webrtcState === 'public-same'
+          ? 'Same public IP as HTTP (STUN active): ' + data.webrtc.publicIPs.map(mask).join(', ')
+          : 'No public IP exposed';
+
     const sections: { heading: string; rows: [string, string][] }[] = [
       {
         heading: 'Where you are and how you connect',
         rows: [
-          ['Internet provider & location', data.ipInfo ? `${maskIP(data.ipInfo.ip)} | IPv4 ${data.ipInfo.ipv4 ? maskIP(data.ipInfo.ipv4) : 'none'} | IPv6 ${data.ipInfo.ipv6 ? maskIP(data.ipInfo.ipv6) : 'none'} | ${data.ipInfo.city}, ${data.ipInfo.region}, ${data.ipInfo.country} | ${data.ipInfo.isp}` + (data.ipInfo.vpnOrProxy !== null ? ` | VPN/proxy per ${data.ipInfo.source}: ${data.ipInfo.vpnOrProxy ? 'Yes' : 'No'}` : '') : 'Couldn’t look up (blocked or timed out)'],
-          ['WebRTC (video-call leak)', (data.webrtc.leaking ? 'Public IP exposed: ' + data.webrtc.publicIPs.map(maskIP).join(', ') : 'No public IP exposed') +
+          ['Internet provider & location', data.ipInfo ? `${mask(data.ipInfo.ip)} | IPv4 ${data.ipInfo.ipv4 ? mask(data.ipInfo.ipv4) : 'none'} | IPv6 ${data.ipInfo.ipv6 ? mask(data.ipInfo.ipv6) : 'none'} | ${data.ipInfo.city}, ${data.ipInfo.region}, ${data.ipInfo.country} | ${data.ipInfo.isp}` + (data.ipInfo.vpnOrProxy !== null ? ` | VPN/proxy per ${data.ipInfo.source}: ${data.ipInfo.vpnOrProxy ? 'Yes' : 'No'}` : '') : 'Couldn’t look up (blocked or timed out)'],
+          ['WebRTC (video-call leak)', webrtcSummary +
             (data.webrtc.localIPs.length || data.webrtc.mdnsCandidates.length || data.webrtc.cgnatIPs.length
-              ? ' | Local/CGNAT candidates: ' + [...data.webrtc.localIPs.map(maskIP), ...data.webrtc.cgnatIPs.map(maskIP), ...data.webrtc.mdnsCandidates].join(', ')
+              ? ' | Local/CGNAT candidates: ' + [...data.webrtc.localIPs.map(mask), ...data.webrtc.cgnatIPs.map(mask), ...data.webrtc.mdnsCandidates].join(', ')
               : '')],
           ['Connection', data.connection ? `Type ${data.connection.effectiveType ?? '?'} (Chrome guess), max download ${data.connection.downlink ?? '?'} Mbps, delay ${data.connection.rtt ?? '?'} ms, data saver ${data.connection.saveData}` : 'Not available'],
           ['Referrer', data.referrer],
@@ -330,7 +329,7 @@ function App() {
     return sections;
   };
 
-  const reportTitle = (redact: boolean) => 'What Do They Know? Privacy Report' + (redact ? ' (IPs hidden)' : '');
+  const reportTitle = (redact: boolean) => 'What Do They Know? Privacy Report' + (redact ? ' (IPs hidden; city/ISP kept)' : '');
   const REPORT_FOOTNOTE = 'Generated at whatdotheyknow.app. This site does not keep a copy of your report.';
 
   const buildReport = (redact: boolean) => {
@@ -349,14 +348,15 @@ function App() {
   const handleCopyReport = async (redact: boolean) => {
     const report = buildReport(redact);
     if (!report) return;
+    const target = redact ? 'redacted' : 'full';
+    if (copyTimer.current) clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(report);
-      setCopyStatus('copied');
-      setTimeout(() => setCopyStatus('idle'), 2000);
+      setCopyFeedback({ target, status: 'copied' });
     } catch {
-      setCopyStatus('error');
-      setTimeout(() => setCopyStatus('idle'), 2000);
+      setCopyFeedback({ target, status: 'error' });
     }
+    copyTimer.current = setTimeout(() => setCopyFeedback(null), 2000);
   };
 
   const saveBlob = (blob: Blob, filename: string) => {
@@ -412,27 +412,27 @@ function App() {
     };
 
     doc.setFont('helvetica', 'bold').setFontSize(16).setTextColor(40);
-    doc.text(reportTitle(redact), margin, y);
+    doc.text(sanitizeForPdf(reportTitle(redact)), margin, y);
     y += 20;
     doc.setFont('helvetica', 'normal').setFontSize(9).setTextColor(120);
-    doc.text(new Date().toLocaleString(), margin, y);
+    doc.text(sanitizeForPdf(new Date().toLocaleString()), margin, y);
     y += 24;
 
     for (const s of sections) {
       ensureRoom(40);
       doc.setFont('helvetica', 'bold').setFontSize(12).setTextColor(79, 70, 229);
-      doc.text(s.heading, margin, y);
+      doc.text(sanitizeForPdf(s.heading), margin, y);
       y += 6;
       doc.setDrawColor(200).line(margin, y, pageWidth - margin, y);
       y += 14;
 
       doc.setFontSize(9);
       for (const [label, value] of s.rows) {
-        const valueLines = doc.splitTextToSize(value, valueWidth) as string[];
+        const valueLines = doc.splitTextToSize(sanitizeForPdf(value), valueWidth) as string[];
         const rowHeight = Math.max(valueLines.length, 1) * 12;
         ensureRoom(rowHeight + 4);
         doc.setFont('helvetica', 'bold').setTextColor(80);
-        doc.text(label, margin, y);
+        doc.text(sanitizeForPdf(label), margin, y);
         doc.setFont('helvetica', 'normal').setTextColor(40);
         doc.text(valueLines, margin + labelWidth, y);
         y += rowHeight + 4;
@@ -442,7 +442,7 @@ function App() {
 
     ensureRoom(20);
     doc.setFont('helvetica', 'italic').setFontSize(8).setTextColor(140);
-    doc.text(REPORT_FOOTNOTE, margin, y);
+    doc.text(sanitizeForPdf(REPORT_FOOTNOTE), margin, y);
     doc.save(`whatdotheyknow-report${suffix}.pdf`);
   };
 
@@ -473,41 +473,42 @@ function App() {
           </a>
           <div className="header-actions">
             <button className="btn btn-secondary" onClick={() => handleCopyReport(false)} disabled={loading || !data} title="Copy full report to clipboard">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
               </svg>
-              {copyStatus === 'copied' ? 'Copied!' : copyStatus === 'error' ? 'Failed' : 'Copy report'}
+              {copyFeedback?.target === 'full' ? (copyFeedback.status === 'copied' ? 'Copied!' : 'Failed') : 'Copy report'}
             </button>
-            <button className="btn btn-secondary" onClick={() => handleCopyReport(true)} disabled={loading || !data} title="Copy the report with IP addresses hidden (safer to share)">
-              Copy without IPs
+            <button className="btn btn-secondary" onClick={() => handleCopyReport(true)} disabled={loading || !data} title="Copy the report with IP addresses masked (city and ISP stay visible)">
+              {copyFeedback?.target === 'redacted' ? (copyFeedback.status === 'copied' ? 'Copied (IPs hidden)!' : 'Failed') : 'Copy without IPs'}
             </button>
             <div className="download-menu-wrapper">
               <button
+                type="button"
                 className="btn btn-secondary"
                 onClick={() => setDownloadMenuOpen(o => !o)}
                 disabled={loading || !data}
-                aria-haspopup="menu"
                 aria-expanded={downloadMenuOpen}
+                aria-controls="download-options-panel"
                 title="Choose a download format"
               >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>
                 </svg>
                 Download
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M6 9l6 6 6-6"/>
                 </svg>
               </button>
               {downloadMenuOpen && (
-                <div className="download-menu" role="menu">
-                  <button role="menuitem" onClick={() => handleDownloadReport('pdf', redactDownload)}>
+                <div id="download-options-panel" className="download-menu" role="region" aria-label="Download format options">
+                  <button type="button" onClick={() => handleDownloadReport('pdf', redactDownload)}>
                     PDF <span className="menu-hint">for printing</span>
                   </button>
-                  <button role="menuitem" onClick={() => handleDownloadReport('txt', redactDownload)}>
+                  <button type="button" onClick={() => handleDownloadReport('txt', redactDownload)}>
                     Text <span className="menu-hint">plain file</span>
                   </button>
-                  <button role="menuitem" onClick={() => handleDownloadReport('json', redactDownload)}>
+                  <button type="button" onClick={() => handleDownloadReport('json', redactDownload)}>
                     JSON <span className="menu-hint">for other programs</span>
                   </button>
                   <label className="menu-checkbox">
@@ -521,21 +522,28 @@ function App() {
                 </div>
               )}
             </div>
-            <button className="btn btn-primary" onClick={handleRefresh} disabled={loading}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <button type="button" className="btn btn-primary" onClick={handleRefresh} disabled={loading}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M23 4v6h-6M1 20v-6h6"/>
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
               </svg>
               Refresh
             </button>
-            <button className="btn-icon" onClick={() => setDarkMode(!darkMode)} title="Switch light or dark mode">
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => setDarkMode(!darkMode)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={darkMode}
+              title="Switch light or dark mode"
+            >
               {darkMode ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <circle cx="12" cy="12" r="5"/>
                   <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/>
                 </svg>
               ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
                 </svg>
               )}
@@ -548,9 +556,9 @@ function App() {
       <section className="hero">
         <div className="container">
           <h1>What does the internet know about me?</h1>
-          <p>A live check of what every website can learn from one visit: roughly where you are, what device you’re on, and a nickname that can follow you around.</p>
+          <p>See what the internet knows about you from a single visit: roughly where you are, what device and browser you’re on, and a fingerprint (“nickname”) that can follow you without cookies.</p>
           <div className="privacy-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               <path d="M9 12l2 2 4-4"/>
             </svg>
@@ -597,7 +605,10 @@ function App() {
               </section>
             );
           })()}
-          <h2 className="section-heading">What information your browser reveals</h2>
+          <h2 className="section-heading">What information your browser reveals to every website</h2>
+          <p className="section-sub">
+            Every site you open can see your IP address and rough location, internet provider, browser fingerprint, graphics chip, installed fonts, screen size, hardware, cookies, and whether WebRTC exposes a different public IP.
+          </p>
           <SignalsGrid
             data={data}
             loading={loading}
@@ -669,11 +680,22 @@ function App() {
                 </p>
               </details>
               <details>
-                <summary><span>Is there a website that knows everything about you?</span></summary>
+                <summary><span>What is the website that knows everything about you?</span></summary>
                 <p>
-                  No site knows everything. Search results that claim that are usually a live check of what a page can see
-                  from one visit, not your accounts or private files. This page is that kind of check: location from your
-                  IP, device details, and a nickname that can follow you. It is not a people-search or data-broker lookup.
+                  No legitimate website knows everything about you from a link click. Viral posts about a “website that
+                  knows everything about you” are usually pointing to a live browser-leak test like this one (or older
+                  demos such as Webkay and ClickClickClick) that displays what any site can see from one visit: your IP
+                  location, internet provider, device specs, and browser fingerprint. It is not a people-search or
+                  data-broker record.
+                </p>
+              </details>
+              <details>
+                <summary><span>How do sites figure out who you are (or who sites think you are)?</span></summary>
+                <p>
+                  From a single visit, a site sees technical clues: your city and internet provider, operating system,
+                  graphics card, language list, dark mode, ad blocker, and a device nickname (fingerprint). One site on
+                  its own only sees those clues. When ad networks embed trackers across thousands of sites and match
+                  that same nickname everywhere, they infer your habits, interests, and rough demographic profile.
                 </p>
               </details>
               <details>
