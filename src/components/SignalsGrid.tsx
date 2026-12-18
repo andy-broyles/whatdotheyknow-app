@@ -106,26 +106,36 @@ export function SignalsGrid({
         loadingLabel="Building nickname..."
       >
         <div className="card-value mono">{data?.fingerprint}</div>
-        {data?.fpHistory.matches === true && (
+        {data?.fpHistory.matches === true && data.fpHistory.previousDate && (
           <p style={{ fontSize: '0.8125rem', color: 'var(--danger)', marginTop: '0.5rem' }}>
-            Same nickname as your visit on {new Date(data.fpHistory.previousDate!).toLocaleString()}. This is how
+            Same nickname as your visit on {new Date(data.fpHistory.previousDate).toLocaleString()}. This is how
             sites recognize you with no cookies at all.{' '}
-            <button onClick={onClearHistory} style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', textDecoration: 'underline', padding: 0, font: 'inherit', fontSize: 'inherit' }}>
+            <button type="button" onClick={onClearHistory} className="inline-link-btn">
               Clear saved nickname
             </button>
           </p>
         )}
-        {data?.fpHistory.matches === null && (
+        {data?.fpHistory.matches === null && data.fpHistory.saved !== false && (
           <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
             First visit we recorded. Your browser saved this nickname on this device so we can show whether a return
-            visit is recognized. It also remembers your light/dark choice. Neither leaves your computer. Come back
-            later to see if the nickname is the same.
+            visit is recognized. Neither your nickname nor any setting leaves your computer.{' '}
+            <button type="button" onClick={onClearHistory} className="inline-link-btn">
+              Clear saved nickname
+            </button>
           </p>
         )}
-        {data?.fpHistory.matches === false && (
+        {data?.fpHistory.matches === null && data.fpHistory.saved === false && data.fingerprint !== 'Unable to generate' && (
+          <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', marginTop: '0.5rem' }}>
+            No saved nickname is stored in this browser.
+          </p>
+        )}
+        {data?.fpHistory.matches === false && data.fpHistory.previousDate && (
           <p style={{ fontSize: '0.8125rem', color: 'var(--success)', marginTop: '0.5rem' }}>
-            Different from your visit on {new Date(data.fpHistory.previousDate!).toLocaleString()}. Something about
-            your browser changed, which makes you harder to follow.
+            Different from your visit on {new Date(data.fpHistory.previousDate).toLocaleString()}. Something about
+            your browser changed, which makes you harder to follow.{' '}
+            <button type="button" onClick={onClearHistory} className="inline-link-btn">
+              Clear saved nickname
+            </button>
           </p>
         )}
       </SignalCard>
@@ -296,6 +306,7 @@ export function SignalsGrid({
           const state = classifyWebRTC(data.webrtc, data.ipInfo);
           if (state === 'vpn-leak') return <span className="card-status status-danger">Different IP exposed</span>;
           if (state === 'public-same') return <span className="card-status status-warning">STUN active (same IP)</span>;
+          if (state === 'public-unverified') return <span className="card-status status-warning">STUN active (unverified)</span>;
           return <span className="card-status status-safe">No public IP</span>;
         })() : undefined}
         explanation="The feature that makes video calls work (WebRTC) can reveal your real public internet address even when a VPN is on. The important check is whether that address differs from the one this page already sees. Modern browsers hide home-network IPs behind .local names. Shared-provider addresses (CGNAT) are used by many customers at once, so they are not a public leak."
@@ -328,6 +339,23 @@ export function SignalsGrid({
                 <div className="card-value">Same public IP as your connection</div>
                 <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0 0 0.5rem' }}>
                   Video-call discovery (STUN) is active, and it only saw the same internet address this page already uses. Re-check here when connected to a VPN.
+                </p>
+                <div className="list-items">
+                  {data.webrtc.publicIPs.map((ip, i) => (
+                    <span key={i} className="list-item">{ip}</span>
+                  ))}
+                </div>
+              </>
+            );
+          }
+          if (state === 'public-unverified') {
+            return (
+              <>
+                <div className="card-value" style={{ color: 'var(--warning)' }}>
+                  Public IP visible via video calls
+                </div>
+                <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: '0 0 0.5rem' }}>
+                  Video-call discovery (STUN) found a public internet address, while the normal web lookup was blocked or timed out, so we couldn’t compare them.
                 </p>
                 <div className="list-items">
                   {data.webrtc.publicIPs.map((ip, i) => (
@@ -443,8 +471,8 @@ export function SignalsGrid({
           {data?.speedTests.map((test, i) => (
             <div className="card-detail" key={i}>
               <span className="card-detail-label">
-                {test.server}
-                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginLeft: '0.5rem' }}>
+                {test.server}{' '}
+                <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginLeft: '0.25rem' }}>
                   {test.location}
                 </span>
               </span>

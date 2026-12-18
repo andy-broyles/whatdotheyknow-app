@@ -28,7 +28,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-lKAyCmfgNC/JH6krtXozYu71zI7no6wMhaL1foZS9aA='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-riIx6l8slIOMtD0V9Sb/7rDIYd8YYdjrzV3ddenK5ow='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://ipapi.co https://freeipapi.com https://*.freeipapi.com https://ipwho.is https://api.ipify.org https://api6.ipify.org https://pagead2.googlesyndication.com https://www.google.com https://www.cloudflare.com https://aws.amazon.com https://azure.microsoft.com https://github.com; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'"
         }
       ]
     }

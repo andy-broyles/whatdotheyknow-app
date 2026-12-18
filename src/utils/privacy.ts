@@ -1,5 +1,3 @@
-import FingerprintJS from '@fingerprintjs/fingerprintjs';
-
 // Types
 export interface IPInfo {
   ip: string;
@@ -31,7 +29,7 @@ export interface WebRTCInfo {
   leaking: boolean;
 }
 
-export type WebRTCExposureState = 'vpn-leak' | 'public-same' | 'none';
+export type WebRTCExposureState = 'vpn-leak' | 'public-same' | 'public-unverified' | 'none';
 
 export interface WebGLInfo {
   vendor: string;
@@ -42,15 +40,33 @@ export interface WebGLInfo {
 }
 
 const IP_LOOKUP_TIMEOUT_MS = 3000;
-const IPIFY_TIMEOUT_MS = 1500;
+const IPIFY_TIMEOUT_MS = 3000;
+const ADBLOCK_TIMEOUT_MS = 2000;
+const LATENCY_TIMEOUT_MS = 2500;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number,
+  signal?: AbortSignal,
+): Promise<Response> {
+  if (signal?.aborted) {
+    throw new DOMException('Aborted', 'AbortError');
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  signal?.addEventListener('abort', onAbort, { once: true });
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
+  }
+}
 
 export function normalizeIP(ip: string): string {
   return ip.trim().replace(/^\[/, '').replace(/\]$/, '').split('%')[0];
-}
-
-function unwrapIPv4Mapped(host: string): string | null {
-  const m = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(host);
-  return m ? m[1] : null;
 }
 
 export function isValidIPv4(ip: string): boolean {
@@ -60,13 +76,63 @@ export function isValidIPv4(ip: string): boolean {
   return parts.length === 4 && parts.every(n => Number.isInteger(n) && n >= 0 && n <= 255);
 }
 
+// Expand a valid IPv6 string (including '::' zero-compression and trailing
+// dotted-quad IPv4 such as '::ffff:203.0.113.5') into 8 canonical lowercase
+// 16-bit hex groups, or return null if the address is not valid IPv6.
+export function expandIPv6(ip: string): string[] | null {
+  const host = normalizeIP(ip);
+  if (!host || !host.includes(':')) return null;
+
+  const doubleColonParts = host.split('::');
+  if (doubleColonParts.length > 2) return null;
+
+  const convertTailIPv4 = (groups: string[]): string[] | null => {
+    if (groups.length === 0) return groups;
+    const last = groups[groups.length - 1];
+    if (!last.includes('.')) return groups;
+    if (!isValidIPv4(last)) return null;
+    const [a, b, c, d] = last.split('.').map(Number);
+    const hi = (((a << 8) | b) >>> 0).toString(16);
+    const lo = (((c << 8) | d) >>> 0).toString(16);
+    return [...groups.slice(0, -1), hi, lo];
+  };
+
+  let groups: string[];
+  if (doubleColonParts.length === 1) {
+    if (host.startsWith(':') || host.endsWith(':')) return null;
+    const converted = convertTailIPv4(host.split(':'));
+    if (!converted || converted.length !== 8) return null;
+    groups = converted;
+  } else {
+    const rawLeft = doubleColonParts[0] ? doubleColonParts[0].split(':') : [];
+    const rawRight = doubleColonParts[1] ? doubleColonParts[1].split(':') : [];
+    const right = convertTailIPv4(rawRight);
+    if (!right) return null;
+    const missing = 8 - (rawLeft.length + right.length);
+    if (missing < 1) return null;
+    groups = [...rawLeft, ...Array<string>(missing).fill('0'), ...right];
+  }
+
+  if (!groups.every(g => /^[0-9a-f]{1,4}$/i.test(g))) return null;
+  return groups.map(g => parseInt(g, 16).toString(16));
+}
+
+function unwrapIPv4Mapped(host: string): string | null {
+  const m = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(host);
+  if (m && isValidIPv4(m[1])) return m[1];
+  const expanded = expandIPv6(host);
+  if (expanded && expanded.slice(0, 5).every(g => g === '0') && expanded[5] === 'ffff') {
+    const hi = parseInt(expanded[6], 16);
+    const lo = parseInt(expanded[7], 16);
+    return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+  }
+  return null;
+}
+
 export function isValidIP(ip: string): boolean {
   const host = normalizeIP(ip);
   if (!host) return false;
-  if (isValidIPv4(host)) return true;
-  const mapped = unwrapIPv4Mapped(host);
-  if (mapped) return isValidIPv4(mapped);
-  return host.includes(':') && /^[0-9a-f:]+$/i.test(host);
+  return isValidIPv4(host) || expandIPv6(host) !== null;
 }
 
 // Mask an IPv4 or IPv6 address for safer sharing while leaving non-IP labels intact.
@@ -80,10 +146,10 @@ export function maskIP(ip: string, redact = true): string {
   if (isValidIPv4(host)) {
     return host.split('.').slice(0, 2).join('.') + '.xxx.xxx';
   }
-  if (host.includes(':') && /^[0-9a-f:.]+$/i.test(host)) {
-    const groups = host.split(':').filter(Boolean);
-    if (groups.length === 0) return '::xxxx…';
-    return groups.slice(0, 2).join(':') + ':xxxx…';
+  const expanded = expandIPv6(host);
+  if (expanded) {
+    if (expanded.slice(0, 7).every(g => g === '0')) return '::xxxx…';
+    return expanded.slice(0, 2).join(':') + ':xxxx…';
   }
   return ip;
 }
@@ -112,32 +178,50 @@ export function isSoftwareRenderer(renderer: string): boolean {
 
 export function classifyWebRTC(webrtc: WebRTCInfo, ipInfo: IPInfo | null): WebRTCExposureState {
   if (webrtc.publicIPs.length === 0) return 'none';
-  if (!ipInfo) return 'vpn-leak';
-  const known = new Set(
-    [ipInfo.ip, ipInfo.ipv4, ipInfo.ipv6]
-      .filter((v): v is string => typeof v === 'string' && v.length > 0)
-      .map(v => normalizeIP(v).toLowerCase()),
-  );
-  const hasMismatch = webrtc.publicIPs.some(ip => !known.has(normalizeIP(ip).toLowerCase()));
+  if (!ipInfo) return 'public-unverified';
+
+  const knownExact = new Set<string>();
+  const knownV6Prefixes = new Set<string>();
+
+  for (const raw of [ipInfo.ip, ipInfo.ipv4, ipInfo.ipv6]) {
+    if (typeof raw !== 'string' || !raw) continue;
+    const norm = normalizeIP(raw).toLowerCase();
+    const mapped = unwrapIPv4Mapped(norm);
+    if (mapped) {
+      knownExact.add(mapped);
+      continue;
+    }
+    const expanded = expandIPv6(norm);
+    if (expanded) {
+      knownExact.add(expanded.join(':'));
+      knownV6Prefixes.add(expanded.slice(0, 4).join(':'));
+    } else {
+      knownExact.add(norm);
+    }
+  }
+
+  const hasMismatch = webrtc.publicIPs.some((ip) => {
+    const norm = normalizeIP(ip).toLowerCase();
+    const mapped = unwrapIPv4Mapped(norm);
+    if (mapped) return !knownExact.has(mapped);
+    const expanded = expandIPv6(norm);
+    if (expanded) {
+      return !knownExact.has(expanded.join(':')) && !knownV6Prefixes.has(expanded.slice(0, 4).join(':'));
+    }
+    return !knownExact.has(norm);
+  });
+
   return hasMismatch ? 'vpn-leak' : 'public-same';
 }
 
 async function fetchIpify(url: string, signal?: AbortSignal, timeoutMs = IPIFY_TIMEOUT_MS): Promise<string | null> {
-  if (signal?.aborted) return null;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const onAbort = () => controller.abort();
-  signal?.addEventListener('abort', onAbort);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await fetchWithTimeout(url, {}, timeoutMs, signal);
     if (!response.ok) return null;
     const data = (await response.json()) as { ip?: unknown };
     return typeof data.ip === 'string' && isValidIP(data.ip) ? normalizeIP(data.ip) : null;
   } catch {
     return null;
-  } finally {
-    clearTimeout(timer);
-    signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -191,8 +275,11 @@ export async function getIPInfo(
         city: (data.cityName as string) || 'Unknown',
         country: (data.countryName as string) || 'Unknown',
         region: (data.regionName as string) || 'Unknown',
-        isp: 'Unknown',
-        timezone: (data.timeZone as string) || 'Unknown',
+        isp: (data.asnOrganization as string) || (data.isp as string) || 'Unknown',
+        timezone:
+          (data.timeZone as string) ||
+          (Array.isArray(data.timeZones) && typeof data.timeZones[0] === 'string' ? data.timeZones[0] : '') ||
+          'Unknown',
         latitude: (data.latitude as number) || 0,
         longitude: (data.longitude as number) || 0,
         vpnOrProxy: typeof data.isProxy === 'boolean' ? data.isProxy : null,
@@ -227,12 +314,8 @@ export async function getIPInfo(
 
   for (const api of apis) {
     if (signal?.aborted) return null;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), IP_LOOKUP_TIMEOUT_MS);
-    const onAbort = () => controller.abort();
-    signal?.addEventListener('abort', onAbort);
     try {
-      const response = await fetch(api.url, { signal: controller.signal });
+      const response = await fetchWithTimeout(api.url, {}, IP_LOOKUP_TIMEOUT_MS, signal);
       if (response.ok) {
         const data = (await response.json()) as Record<string, unknown>;
         const result = api.parse(data);
@@ -256,9 +339,6 @@ export async function getIPInfo(
       if (signal?.aborted) return null;
       // Timeout, network error, or abort — try the next API
       continue;
-    } finally {
-      clearTimeout(timer);
-      signal?.removeEventListener('abort', onAbort);
     }
   }
 
@@ -287,9 +367,10 @@ export async function getIPInfo(
   return null;
 }
 
-// Get browser fingerprint using FingerprintJS
+// Get browser fingerprint using FingerprintJS (lazy-loaded to keep the critical bundle lean)
 export async function getBrowserFingerprint(): Promise<string> {
   try {
+    const { default: FingerprintJS } = await import('@fingerprintjs/fingerprintjs');
     const fp = await FingerprintJS.load();
     const result = await fp.get();
     return result.visitorId;
@@ -344,29 +425,35 @@ export function hashString(str: string): string {
 export function getWebGLInfo(): WebGLInfo {
   try {
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    const gl = (canvas.getContext('webgl') || canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
 
     if (!gl) {
       return { vendor: 'Not available', renderer: 'Not available', available: false, unmasked: false };
     }
 
-    const debugInfo = (gl as WebGLRenderingContext).getExtension('WEBGL_debug_renderer_info');
+    try {
+      const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
 
-    if (debugInfo) {
+      if (debugInfo) {
+        return {
+          vendor: gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) || 'Unknown',
+          renderer: gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || 'Unknown',
+          available: true,
+          unmasked: true,
+        };
+      }
+
       return {
-        vendor: (gl as WebGLRenderingContext).getParameter(debugInfo.UNMASKED_VENDOR_WEBGL) || 'Unknown',
-        renderer: (gl as WebGLRenderingContext).getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) || 'Unknown',
+        vendor: gl.getParameter(gl.VENDOR) || 'Unknown',
+        renderer: gl.getParameter(gl.RENDERER) || 'Unknown',
         available: true,
-        unmasked: true,
+        unmasked: false,
       };
+    } finally {
+      // Release the temporary WebGL context immediately so repeated Refresh
+      // clicks never hit the browser's per-tab WebGL context limit (8-16).
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
     }
-
-    return {
-      vendor: (gl as WebGLRenderingContext).getParameter((gl as WebGLRenderingContext).VENDOR) || 'Unknown',
-      renderer: (gl as WebGLRenderingContext).getParameter((gl as WebGLRenderingContext).RENDERER) || 'Unknown',
-      available: true,
-      unmasked: false,
-    };
   } catch {
     return { vendor: 'Not available', renderer: 'Not available', available: false, unmasked: false };
   }
@@ -379,15 +466,16 @@ export function isPrivateIP(ip: string): boolean {
   const target = mapped ?? host;
 
   if (target.includes(':')) {
-    const v6 = target.toLowerCase();
+    const g = expandIPv6(target);
+    if (!g) return false;
+    const first = parseInt(g[0], 16);
+    const allFirstSevenZero = g.slice(0, 7).every(x => x === '0');
     return (
-      v6 === '::' ||
-      v6 === '::1' ||
-      /^fe[89ab][0-9a-f]:/.test(v6) ||
-      v6.startsWith('fc') ||
-      v6.startsWith('fd') ||
-      /^0?100::/.test(v6) ||
-      /^2001:0?db8:/.test(v6)
+      (allFirstSevenZero && (g[7] === '0' || g[7] === '1')) || // :: or ::1
+      (first & 0xffc0) === 0xfe80 || // fe80::/10 link-local
+      (first & 0xfe00) === 0xfc00 || // fc00::/7 unique local
+      (g[0] === '100' && g[1] === '0' && g[2] === '0' && g[3] === '0') || // 100::/64 discard
+      (g[0] === '2001' && g[1] === 'db8') // 2001:db8::/32 documentation
     );
   }
   if (!isValidIPv4(target)) return false;
@@ -605,11 +693,12 @@ export async function detectAdBlocker(signal?: AbortSignal): Promise<boolean> {
     if (baitBlocked) return true;
 
     try {
-      await fetch('https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js', {
-        method: 'HEAD',
-        mode: 'no-cors',
+      await fetchWithTimeout(
+        'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js',
+        { method: 'HEAD', mode: 'no-cors' },
+        ADBLOCK_TIMEOUT_MS,
         signal,
-      });
+      );
     } catch {
       if (signal?.aborted) return false;
       return true;
@@ -974,7 +1063,8 @@ const FP_HISTORY_KEY = 'wdtk-fingerprint-history';
 export interface FingerprintHistory {
   previousId: string | null;
   previousDate: string | null;
-  matches: boolean | null; // null on first visit
+  matches: boolean | null; // null on first visit or when not saved
+  saved?: boolean;
 }
 
 // Compare-and-record only once per page load — otherwise StrictMode's double
@@ -983,27 +1073,41 @@ export interface FingerprintHistory {
 let fpHistoryThisLoad: FingerprintHistory | null = null;
 
 export function checkFingerprintHistory(currentId: string): FingerprintHistory {
+  if (!currentId || currentId === 'Unable to generate') {
+    return { previousId: null, previousDate: null, matches: null, saved: false };
+  }
   if (fpHistoryThisLoad) return fpHistoryThisLoad;
   try {
     const raw = localStorage.getItem(FP_HISTORY_KEY);
-    const prev = raw ? (JSON.parse(raw) as { id: string; date: string }) : null;
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    const prev =
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof (parsed as { id?: unknown }).id === 'string' &&
+      (parsed as { id: string }).id !== '' &&
+      (parsed as { id: string }).id !== 'Unable to generate' &&
+      typeof (parsed as { date?: unknown }).date === 'string' &&
+      !Number.isNaN(Date.parse((parsed as { date: string }).date))
+        ? (parsed as { id: string; date: string })
+        : null;
     localStorage.setItem(FP_HISTORY_KEY, JSON.stringify({ id: currentId, date: new Date().toISOString() }));
     fpHistoryThisLoad = prev
-      ? { previousId: prev.id, previousDate: prev.date, matches: prev.id === currentId }
-      : { previousId: null, previousDate: null, matches: null };
+      ? { previousId: prev.id, previousDate: prev.date, matches: prev.id === currentId, saved: true }
+      : { previousId: null, previousDate: null, matches: null, saved: true };
     return fpHistoryThisLoad;
   } catch {
-    return { previousId: null, previousDate: null, matches: null };
+    return { previousId: null, previousDate: null, matches: null, saved: false };
   }
 }
 
 export function clearFingerprintHistory(): void {
   try {
     localStorage.removeItem(FP_HISTORY_KEY);
-    fpHistoryThisLoad = { previousId: null, previousDate: null, matches: null };
   } catch {
     // storage unavailable — nothing to clear
   }
+  // Reset session memo so a subsequent Refresh re-records cleanly as a fresh visit.
+  fpHistoryThisLoad = null;
 }
 
 // Speed test types
@@ -1107,7 +1211,9 @@ export function computeExposure(data: PrivacyData): {
           ? 'Different public IP leaked'
           : webrtcState === 'public-same'
             ? 'Same IP as page (STUN active)'
-            : 'No public address leaked',
+            : webrtcState === 'public-unverified'
+              ? 'STUN active (HTTP IP blocked)'
+              : 'No public address leaked',
     },
     {
       label: 'Fonts can be listed',
@@ -1140,12 +1246,16 @@ export function computeExposure(data: PrivacyData): {
 async function testLatency(url: string, signal?: AbortSignal): Promise<number | null> {
   try {
     const start = performance.now();
-    await fetch(url, {
-      method: 'HEAD',
-      mode: 'no-cors',
-      cache: 'no-store',
+    await fetchWithTimeout(
+      url,
+      {
+        method: 'HEAD',
+        mode: 'no-cors',
+        cache: 'no-store',
+      },
+      LATENCY_TIMEOUT_MS,
       signal,
-    });
+    );
     const end = performance.now();
     return Math.round(end - start);
   } catch {

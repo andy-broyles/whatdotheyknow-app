@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc -p tsconfig.test.json && vite build",
     "test": "node --test tests/privacy.test.ts",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
     "@types/react": "^19.2.10",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.2",

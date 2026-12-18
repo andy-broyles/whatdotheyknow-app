@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#000000" />
-    <script>try{if(localStorage.getItem('wdtk-theme')==='light')document.documentElement.setAttribute('data-theme','light')}catch{}</script>
+    <script>try{var t=localStorage.getItem('wdtk-theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light')}catch{}</script>
 
     <!-- Primary Meta Tags (SEO) -->
     <title>What Does the Internet Know About Me? See What Sites See</title>
@@ -150,7 +150,7 @@
       .hero{flex-direction:column;text-align:center;padding:3rem 0 2rem;background:radial-gradient(ellipse 70% 55% at 50% -20%,rgba(99,102,241,.22),transparent 60%),var(--bg-p)}
       .hero h1{font-size:clamp(1.75rem,5vw,2.75rem);font-weight:800;letter-spacing:-.03em;margin-bottom:1rem;color:var(--text-p)}
       .hero p{color:var(--text-s);font-size:1.125rem;max-width:600px;margin:0 auto 1.5rem}
-      .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid var(--ok);border-radius:2rem;color:var(--ok);font-size:.875rem;font-weight:500;margin:0 auto}
+      .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;background:color-mix(in srgb,var(--ok) 12%,transparent);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem;font-weight:500;margin:0 auto}
       .main{flex:1;padding:2rem 0}
       .section-heading{font-size:1.5rem;font-weight:700;margin-bottom:.5rem;letter-spacing:-.02em}
       .section-sub{font-size:.9375rem;color:var(--text-m);max-width:780px;margin-bottom:1.5rem}

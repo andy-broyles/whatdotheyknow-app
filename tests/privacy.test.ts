@@ -1,7 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import {
   normalizeIP,
+  expandIPv6,
   isValidIPv4,
   isValidIP,
   isPrivateIP,
@@ -14,11 +19,18 @@ import {
   withAddressFamilies,
   computeExposure,
   getIPInfo,
+  getWebGLInfo,
+  detectAdBlocker,
+  runSpeedTests,
+  checkFingerprintHistory,
+  clearFingerprintHistory,
   hashString,
   type IPInfo,
   type PrivacyData,
   type WebRTCInfo,
 } from '../src/utils/privacy.ts';
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function sampleIPInfo(overrides: Partial<IPInfo> = {}): IPInfo {
   return {
@@ -95,7 +107,7 @@ function samplePrivacyData(overrides: Partial<PrivacyData> = {}): PrivacyData {
       pointerType: 'Mouse or trackpad',
     },
     battery: null,
-    fpHistory: { previousId: null, previousDate: null, matches: null },
+    fpHistory: { previousId: null, previousDate: null, matches: null, saved: true },
     webdriver: false,
     pdfViewerEnabled: true,
     speechVoices: { count: 2, names: ['English (US)', 'English (UK)'] },
@@ -109,12 +121,23 @@ describe('IP validation & classification', () => {
     assert.equal(normalizeIP('203.0.113.7'), '203.0.113.7');
   });
 
-  it('validates IPv4 and IPv6 strings strictly', () => {
+  it('expands compressed IPv6 and rejects malformed IPv6 strings strictly', () => {
+    assert.deepEqual(expandIPv6('2600::9f8e'), ['2600', '0', '0', '0', '0', '0', '0', '9f8e']);
+    assert.deepEqual(expandIPv6('::1'), ['0', '0', '0', '0', '0', '0', '0', '1']);
+    assert.deepEqual(expandIPv6('::ffff:203.0.113.5'), ['0', '0', '0', '0', '0', 'ffff', 'cb00', '7105']);
+    assert.equal(expandIPv6(':::'), null);
+    assert.equal(expandIPv6('dead:beef'), null);
+    assert.equal(expandIPv6('2001::db8::1'), null);
+    assert.equal(expandIPv6('fffff::1'), null);
+    assert.equal(expandIPv6(':1'), null);
+
     assert.equal(isValidIPv4('203.0.113.42'), true);
     assert.equal(isValidIPv4('999.0.0.1'), false);
     assert.equal(isValidIPv4('Unknown'), false);
     assert.equal(isValidIP('2606:4700:4700::1111'), true);
     assert.equal(isValidIP('::ffff:203.0.113.5'), true);
+    assert.equal(isValidIP(':::'), false);
+    assert.equal(isValidIP('dead:beef'), false);
     assert.equal(isValidIP('Unknown'), false);
     assert.equal(isValidIP('abc.local'), false);
   });
@@ -132,6 +155,7 @@ describe('IP validation & classification', () => {
     assert.equal(isPrivateIP('fe80::1234%en0'), true);
     assert.equal(isPrivateIP('fd12:3456::1'), true);
     assert.equal(isPrivateIP('::ffff:192.168.1.9'), true);
+    assert.equal(isPrivateIP('::ffff:c0a8:0109'), true);
     assert.equal(isPrivateIP('::ffff:8.8.8.8'), false);
     assert.equal(isPrivateIP('8.8.8.8'), false);
   });
@@ -146,13 +170,16 @@ describe('IP validation & classification', () => {
 });
 
 describe('maskIP & sanitizeForPdf', () => {
-  it('masks IPv4, IPv6, compressed IPv6, and IPv4-mapped IPv6 without mangling non-IP strings', () => {
+  it('masks IPv4, IPv6, ::-compressed IPv6 (without leaking host hextets), and IPv4-mapped IPv6', () => {
     assert.equal(maskIP('203.0.113.42', true), '203.0.xxx.xxx');
     assert.equal(maskIP('203.0.113.42', false), '203.0.113.42');
     assert.equal(maskIP('2606:4700:4700::1111', true), '2606:4700:xxxx…');
-    assert.equal(maskIP('::1', true), '1:xxxx…');
+    assert.equal(maskIP('2600::9f8e', true), '2600:0:xxxx…');
+    assert.equal(maskIP('fe80::1a2b', true), 'fe80:0:xxxx…');
+    assert.equal(maskIP('::1', true), '::xxxx…');
     assert.equal(maskIP('::', true), '::xxxx…');
     assert.equal(maskIP('::ffff:203.0.113.42', true), '::ffff:203.0.xxx.xxx');
+    assert.equal(maskIP('::ffff:cb00:712a', true), '::ffff:203.0.xxx.xxx');
     assert.equal(maskIP('Unknown', true), 'Unknown');
     assert.equal(maskIP('a1b2.local', true), 'a1b2.local');
   });
@@ -166,15 +193,36 @@ describe('maskIP & sanitizeForPdf', () => {
 });
 
 describe('WebRTC, GPU, User-Agent & Exposure heuristics', () => {
-  it('separates true VPN mismatches from normal STUN candidates matching HTTP IP', () => {
-    const ipInfo = sampleIPInfo({ ip: '198.51.100.10', ipv4: '198.51.100.10', ipv6: '2606:4700::5' });
+  it('separates true VPN mismatches, matching /64 IPv6 prefixes, and blocked HTTP lookups', () => {
+    const ipInfo = sampleIPInfo({ ip: '198.51.100.10', ipv4: '198.51.100.10', ipv6: '2606:4700:abcd:1234::5' });
     const baseWebrtc: WebRTCInfo = { localIPs: [], publicIPs: [], cgnatIPs: [], mdnsCandidates: [], leaking: false };
 
     assert.equal(classifyWebRTC(baseWebrtc, ipInfo), 'none');
     assert.equal(classifyWebRTC({ ...baseWebrtc, publicIPs: ['198.51.100.10'], leaking: true }, ipInfo), 'public-same');
-    assert.equal(classifyWebRTC({ ...baseWebrtc, publicIPs: ['2606:4700::5'], leaking: true }, ipInfo), 'public-same');
+    assert.equal(classifyWebRTC({ ...baseWebrtc, publicIPs: ['2606:4700:abcd:1234::5'], leaking: true }, ipInfo), 'public-same');
+    // RFC 8981 temporary IPv6 address inside the same /64 prefix is not a VPN leak
+    assert.equal(
+      classifyWebRTC({ ...baseWebrtc, publicIPs: ['2606:4700:abcd:1234:9988:7766:5544:3322'], leaking: true }, ipInfo),
+      'public-same',
+    );
+    // Different /64 prefix or different IPv4 IS a VPN leak
+    assert.equal(
+      classifyWebRTC({ ...baseWebrtc, publicIPs: ['2606:4700:abcd:9999::1'], leaking: true }, ipInfo),
+      'vpn-leak',
+    );
     assert.equal(classifyWebRTC({ ...baseWebrtc, publicIPs: ['203.0.113.99'], leaking: true }, ipInfo), 'vpn-leak');
-    assert.equal(classifyWebRTC({ ...baseWebrtc, publicIPs: ['203.0.113.99'], leaking: true }, null), 'vpn-leak');
+    // Blocked HTTP IP lookup (ipInfo === null) is 'public-unverified', not a false 'vpn-leak'
+    assert.equal(classifyWebRTC({ ...baseWebrtc, publicIPs: ['203.0.113.99'], leaking: true }, null), 'public-unverified');
+
+    const unverifiedExposure = computeExposure(
+      samplePrivacyData({
+        ipInfo: null,
+        webrtc: { ...baseWebrtc, publicIPs: ['203.0.113.99'], leaking: true },
+      }),
+    );
+    const rtcSig = unverifiedExposure.signals.find(s => s.label === 'Real IP leaks through calls')!;
+    assert.equal(rtcSig.exposed, false);
+    assert.equal(rtcSig.detail, 'STUN active (HTTP IP blocked)');
   });
 
   it('keeps Linux Mesa hardware GPUs exposed while treating software rasterizers as non-hardware', () => {
@@ -199,6 +247,36 @@ describe('WebRTC, GPU, User-Agent & Exposure heuristics', () => {
     const swGpuSig = computeExposure(swData).signals.find(s => s.label === 'Graphics card name visible')!;
     assert.equal(swGpuSig.exposed, false);
     assert.equal(swGpuSig.detail, 'Software renderer only');
+  });
+
+  it('releases temporary WebGL contexts via WEBGL_lose_context', () => {
+    const origDocument = globalThis.document;
+    let lostContextCalled = false;
+    globalThis.document = {
+      createElement: () => ({
+        getContext: () => ({
+          getExtension: (name: string) => {
+            if (name === 'WEBGL_debug_renderer_info') {
+              return { UNMASKED_VENDOR_WEBGL: 1, UNMASKED_RENDERER_WEBGL: 2 };
+            }
+            if (name === 'WEBGL_lose_context') {
+              return { loseContext: () => { lostContextCalled = true; } };
+            }
+            return null;
+          },
+          getParameter: (param: number) => (param === 1 ? 'TestVendor' : 'TestRenderer'),
+        }),
+      }),
+    } as unknown as Document;
+
+    try {
+      const info = getWebGLInfo();
+      assert.equal(info.vendor, 'TestVendor');
+      assert.equal(info.renderer, 'TestRenderer');
+      assert.equal(lostContextCalled, true);
+    } finally {
+      globalThis.document = origDocument;
+    }
   });
 
   it('parses browser and OS user agents including iPadOS touch disambiguation', () => {
@@ -232,15 +310,56 @@ describe('WebRTC, GPU, User-Agent & Exposure heuristics', () => {
   });
 });
 
-describe('getIPInfo resilience & non-blocking dual-stack', { concurrency: false }, () => {
-  it('skips rate-limited 200 error payloads and resolves without waiting on stalled api6', async () => {
+describe('Fingerprint history & storage safety', () => {
+  it('skips saving error strings, validates stored JSON, and re-records cleanly after clear', () => {
+    const store = new Map<string, string>();
+    const origStorage = globalThis.localStorage;
+    globalThis.localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
+      clear: () => { store.clear(); },
+      key: () => null,
+      length: 0,
+    };
+
+    try {
+      clearFingerprintHistory();
+
+      // Failed fingerprint generation must NOT poison localStorage
+      const failed = checkFingerprintHistory('Unable to generate');
+      assert.equal(failed.matches, null);
+      assert.equal(failed.saved, false);
+      assert.equal(store.has('wdtk-fingerprint-history'), false);
+
+      // Malformed stored JSON (missing valid date) is ignored safely
+      store.set('wdtk-fingerprint-history', JSON.stringify({ id: 'old', date: 'not-a-date' }));
+      const firstValid = checkFingerprintHistory('visitor-1');
+      assert.equal(firstValid.matches, null);
+      assert.equal(firstValid.saved, true);
+
+      // Clearing resets session memo so subsequent Refresh re-records
+      clearFingerprintHistory();
+      assert.equal(store.has('wdtk-fingerprint-history'), false);
+      const afterClear = checkFingerprintHistory('visitor-1');
+      assert.equal(afterClear.matches, null);
+      assert.equal(afterClear.saved, true);
+      assert.equal(store.has('wdtk-fingerprint-history'), true);
+    } finally {
+      clearFingerprintHistory();
+      globalThis.localStorage = origStorage;
+    }
+  });
+});
+
+describe('Network resilience, timeouts & non-blocking dual-stack', { concurrency: false }, () => {
+  it('skips rate-limited 200 error payloads, parses freeipapi ASN/timeZones, and resolves without waiting on stalled api6', async () => {
     const originalFetch = globalThis.fetch;
     let resolveDelayedV6!: (r: Response) => void;
 
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const host = new URL(String(input)).hostname;
       if (host === 'ipapi.co') {
-        // Simulates ipapi.co returning 200 OK with { error: true, ip: ... }
         return new Response(JSON.stringify({ error: true, reason: 'RateLimited', ip: '198.51.100.2' }), { status: 200 });
       }
       if (host === 'freeipapi.com') {
@@ -250,7 +369,8 @@ describe('getIPInfo resilience & non-blocking dual-stack', { concurrency: false 
             cityName: 'Denver',
             countryName: 'United States',
             regionName: 'Colorado',
-            timeZone: 'America/Denver',
+            timeZones: ['America/Denver'],
+            asnOrganization: 'Example Fiber LLC',
             isProxy: false,
           }),
           { status: 200 },
@@ -277,10 +397,11 @@ describe('getIPInfo resilience & non-blocking dual-stack', { concurrency: false 
       assert.ok(initial);
       assert.equal(initial.source, 'freeipapi.com');
       assert.equal(initial.city, 'Denver');
+      assert.equal(initial.isp, 'Example Fiber LLC');
+      assert.equal(initial.timezone, 'America/Denver');
       assert.equal(initial.ipv4, '198.51.100.2');
       assert.equal(initial.ipv6, null);
 
-      // Now finish the slow IPv6 ipify request and verify non-blocking enrichment fires
       resolveDelayedV6(new Response(JSON.stringify({ ip: '2001:db8::99' }), { status: 200 }));
       await new Promise(r => setTimeout(r, 20));
       assert.ok(updatedFromCallback);
@@ -318,6 +439,45 @@ describe('getIPInfo resilience & non-blocking dual-stack', { concurrency: false 
     }
   });
 
+  it('aborts detectAdBlocker and runSpeedTests cleanly when signal is aborted on blackholed hosts', async () => {
+    const originalFetch = globalThis.fetch;
+    const origDocument = globalThis.document;
+    const origGetComputedStyle = globalThis.getComputedStyle;
+
+    globalThis.document = {
+      createElement: () => ({
+        className: '',
+        style: { cssText: '' },
+        offsetHeight: 1,
+        offsetParent: {},
+        remove: () => {},
+      }),
+      body: { appendChild: () => {} },
+    } as unknown as Document;
+    globalThis.getComputedStyle = (() => ({ display: 'block' })) as unknown as typeof getComputedStyle;
+
+    globalThis.fetch = ((_input: string | URL | Request, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      })) as typeof fetch;
+
+    try {
+      const ac = new AbortController();
+      setTimeout(() => ac.abort(), 140);
+      const blocked = await detectAdBlocker(ac.signal);
+      assert.equal(blocked, false);
+
+      const speedAc = new AbortController();
+      setTimeout(() => speedAc.abort(), 30);
+      const results = await runSpeedTests(() => {}, speedAc.signal);
+      assert.equal(results.length, 5);
+    } finally {
+      globalThis.fetch = originalFetch;
+      globalThis.document = origDocument;
+      globalThis.getComputedStyle = origGetComputedStyle;
+    }
+  });
+
   it('generates a valid PDF report buffer with sanitized Unicode text via jsPDF', async () => {
     const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
@@ -332,5 +492,42 @@ describe('getIPInfo resilience & non-blocking dual-stack', { concurrency: false 
     const pdfOutput = doc.output();
     assert.ok(pdfOutput.startsWith('%PDF-'));
     assert.ok(pdfOutput.length > 500);
+  });
+});
+
+describe('Security headers & CSP parity', () => {
+  it('keeps vercel.json script-src SHA-256 hash in sync with index.html and pins connect-src origins', () => {
+    const html = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    const vercelConfig = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'vercel.json'), 'utf8')) as {
+      headers: { headers: { key: string; value: string }[] }[];
+    };
+    const cspHeader = vercelConfig.headers[0]?.headers.find(h => h.key === 'Content-Security-Policy')?.value ?? '';
+    assert.ok(cspHeader.length > 0, 'CSP header must exist in vercel.json');
+
+    // Every executable inline <script> (excluding type="application/ld+json" and external src=) must match a SHA-256 in script-src
+    const inlineScripts = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/gi)];
+    assert.ok(inlineScripts.length > 0, 'Expected inline theme boot script in index.html');
+    for (const match of inlineScripts) {
+      const sha256 = crypto.createHash('sha256').update(match[1]).digest('base64');
+      assert.ok(
+        cspHeader.includes(`'sha256-${sha256}'`),
+        `Missing 'sha256-${sha256}' in vercel.json CSP script-src`,
+      );
+    }
+
+    // connect-src must not use an open 'https:' wildcard and must cover every https:// URL in src/utils/privacy.ts
+    const connectDirective = cspHeader.split(';').map(s => s.trim()).find(s => s.startsWith('connect-src ')) ?? '';
+    const connectTokens = connectDirective.replace(/^connect-src\s+/, '').split(/\s+/);
+    assert.equal(connectTokens.includes('https:'), false, 'connect-src should pin explicit origins instead of wildcard https:');
+
+    const privacySrc = fs.readFileSync(path.join(ROOT_DIR, 'src/utils/privacy.ts'), 'utf8');
+    const urls = [...privacySrc.matchAll(/https:\/\/[a-z0-9.-]+/gi)].map(m => m[0].toLowerCase());
+    assert.ok(urls.length >= 10);
+    for (const origin of new Set(urls)) {
+      assert.ok(
+        connectTokens.includes(origin),
+        `Origin ${origin} in src/utils/privacy.ts is not allowlisted in vercel.json connect-src`,
+      );
+    }
   });
 });
