@@ -105,11 +105,12 @@ function App() {
     } catch {
       // storage blocked
     }
-    return true;
+    return !window.matchMedia?.('(prefers-color-scheme: light)').matches;
   });
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<PrivacyData | null>(null);
   const [copyFeedback, setCopyFeedback] = useState<{ target: 'full' | 'redacted'; status: 'copied' | 'error' } | null>(null);
+  const [liveMessage, setLiveMessage] = useState('');
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [redactDownload, setRedactDownload] = useState(false);
   const collectGen = useRef(0);
@@ -122,12 +123,13 @@ function App() {
     collectAbort.current = ac;
     const gen = ++collectGen.current;
     setLoading(true);
+    setLiveMessage('Running live browser checks…');
 
     const ua = getUserAgent();
 
     // Collect all data in parallel where possible. Dual-stack IPv4/IPv6
     // enrichment updates ipInfo non-blockingly so broken IPv6 routes don't stall load.
-    const [ipInfo, fingerprint, webrtc, adBlocker, audioFingerprint, mediaDevices, permissions, clientHints, battery, speechVoices] = await Promise.all([
+    const [ipInfo, fingerprint, webrtc, adBlocker, audioFingerprint, mediaDevices, permissions, clientHints, battery, speechVoices, storageEstimate] = await Promise.all([
       getIPInfo(ac.signal, (enrichedIp) => {
         if (gen !== collectGen.current || ac.signal.aborted) return;
         setData(prev => prev ? { ...prev, ipInfo: enrichedIp } : null);
@@ -141,6 +143,8 @@ function App() {
       getClientHints(),
       getBatteryInfo(),
       getSpeechVoices(),
+      // Measure origin storage BEFORE recording fingerprint history in localStorage.
+      getStorageEstimate(),
     ]);
 
     if (gen !== collectGen.current || ac.signal.aborted) return;
@@ -163,7 +167,6 @@ function App() {
     const preferences = getSystemPreferences();
     const webdriver = getWebdriver();
     const pdfViewerEnabled = getPdfViewerEnabled();
-    const storageEstimate = await getStorageEstimate();
 
     if (gen !== collectGen.current || ac.signal.aborted) return;
 
@@ -200,6 +203,7 @@ function App() {
     });
 
     setLoading(false);
+    setLiveMessage('Live browser check complete.');
 
     // Run speed tests after main data is loaded (non-blocking)
     runSpeedTests((results) => {
@@ -220,12 +224,33 @@ function App() {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
     const themeMeta = document.querySelector('meta[name="theme-color"]');
     if (themeMeta) themeMeta.setAttribute('content', darkMode ? '#000000' : '#ffffff');
+  }, [darkMode]);
+
+  // Follow OS theme changes until the user explicitly chooses a theme
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = (e: MediaQueryListEvent) => {
+      try {
+        if (localStorage.getItem('wdtk-theme')) return;
+      } catch {
+        // storage blocked
+      }
+      setDarkMode(!e.matches);
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const handleToggleTheme = () => {
+    const next = !darkMode;
+    setDarkMode(next);
     try {
-      localStorage.setItem('wdtk-theme', darkMode ? 'dark' : 'light');
+      localStorage.setItem('wdtk-theme', next ? 'dark' : 'light');
     } catch {
       // storage blocked
     }
-  }, [darkMode]);
+  };
 
   // Close the download menu on outside click or Escape key
   useEffect(() => {
@@ -253,7 +278,13 @@ function App() {
   };
 
   const formatStorageBytes = (n: number) =>
-    n < 1024 ? n + ' B' : n < 1024 * 1024 ? (n / 1024).toFixed(1) + ' KB' : (n / (1024 * 1024)).toFixed(1) + ' MB';
+    n < 1024
+      ? n + ' B'
+      : n < 1024 * 1024
+        ? (n / 1024).toFixed(1) + ' KB'
+        : n < 1024 * 1024 * 1024
+          ? (n / (1024 * 1024)).toFixed(1) + ' MB'
+          : (n / (1024 * 1024 * 1024)).toFixed(1) + ' GB';
 
   // Structured report sections — single source for text, JSON, and PDF output
   const buildSections = (redact: boolean): { heading: string; rows: [string, string][] }[] => {
@@ -265,7 +296,9 @@ function App() {
         ? 'Different public IP exposed: ' + data.webrtc.publicIPs.map(mask).join(', ')
         : webrtcState === 'public-same'
           ? 'Same public IP as HTTP (STUN active): ' + data.webrtc.publicIPs.map(mask).join(', ')
-          : 'No public IP exposed';
+          : webrtcState === 'public-unverified'
+            ? 'Public IP exposed via STUN (HTTP lookup blocked, could not compare): ' + data.webrtc.publicIPs.map(mask).join(', ')
+            : 'No public IP exposed';
 
     const sections: { heading: string; rows: [string, string][] }[] = [
       {
@@ -353,8 +386,10 @@ function App() {
     try {
       await navigator.clipboard.writeText(report);
       setCopyFeedback({ target, status: 'copied' });
+      setLiveMessage(redact ? 'Report copied without IP addresses.' : 'Full report copied to clipboard.');
     } catch {
       setCopyFeedback({ target, status: 'error' });
+      setLiveMessage('Failed to copy report to clipboard.');
     }
     copyTimer.current = setTimeout(() => setCopyFeedback(null), 2000);
   };
@@ -448,11 +483,15 @@ function App() {
 
   const handleClearHistory = () => {
     clearFingerprintHistory();
-    setData(prev => prev ? { ...prev, fpHistory: { previousId: null, previousDate: null, matches: null } } : null);
+    setData(prev => prev ? { ...prev, fpHistory: { previousId: null, previousDate: null, matches: null, saved: false } } : null);
+    setLiveMessage('Saved nickname cleared from this browser.');
   };
 
   return (
     <>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveMessage}
+      </div>
       {/* Header */}
       <header className="header">
         <div className="container header-content">
@@ -472,17 +511,24 @@ function App() {
             What Do They Know?
           </a>
           <div className="header-actions">
-            <button className="btn btn-secondary" onClick={() => handleCopyReport(false)} disabled={loading || !data} title="Copy full report to clipboard">
+            <button type="button" className="btn btn-secondary" onClick={() => handleCopyReport(false)} disabled={loading || !data} title="Copy full report to clipboard">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
               </svg>
               {copyFeedback?.target === 'full' ? (copyFeedback.status === 'copied' ? 'Copied!' : 'Failed') : 'Copy report'}
             </button>
-            <button className="btn btn-secondary" onClick={() => handleCopyReport(true)} disabled={loading || !data} title="Copy the report with IP addresses masked (city and ISP stay visible)">
+            <button type="button" className="btn btn-secondary" onClick={() => handleCopyReport(true)} disabled={loading || !data} title="Copy the report with IP addresses masked (city and ISP stay visible)">
               {copyFeedback?.target === 'redacted' ? (copyFeedback.status === 'copied' ? 'Copied (IPs hidden)!' : 'Failed') : 'Copy without IPs'}
             </button>
-            <div className="download-menu-wrapper">
+            <div
+              className="download-menu-wrapper"
+              onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  setDownloadMenuOpen(false);
+                }
+              }}
+            >
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -532,7 +578,7 @@ function App() {
             <button
               type="button"
               className="btn-icon"
-              onClick={() => setDarkMode(!darkMode)}
+              onClick={handleToggleTheme}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               aria-pressed={darkMode}
               title="Switch light or dark mode"
@@ -622,7 +668,7 @@ function App() {
           <section className="explainer" aria-labelledby="explainer-heading">
             <h2 id="explainer-heading">How sites recognize you without cookies</h2>
             <p>
-              Cookies are little files a site saves on your computer. You can delete them. Trackers adapted: instead of
+              Cookies are little files a site saves on your computer. You can delete them. Trackers adapted: instead of{' '}
               <em>saving</em> an ID on your machine, they <em>build</em> one from how your machine behaves. Screen size,
               fonts, graphics chip, timezone, language, and many other details each narrow you down a little. Combined,
               they often pick one browser out of millions. Nothing to delete, nothing to clear.
