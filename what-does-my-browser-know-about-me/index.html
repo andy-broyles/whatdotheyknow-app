@@ -6,17 +6,17 @@
     <meta name="theme-color" content="#000000" />
     <script>try{var t=localStorage.getItem('wdtk-theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light')}catch{}</script>
     <title>What Does My Browser Know About Me? Live Check</title>
-    <meta name="description" content="See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored." />
+    <meta name="description" content="See what your browser tells every website: screen, language, fonts, hardware, and cookies. The report stays on this device." />
     <link rel="canonical" href="https://whatdotheyknow.app/what-does-my-browser-know-about-me/" />
     <meta name="robots" content="index, follow" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://whatdotheyknow.app/what-does-my-browser-know-about-me/" />
     <meta property="og:title" content="What Does My Browser Know About Me? Live Check" />
-    <meta property="og:description" content="See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored." />
+    <meta property="og:description" content="See what your browser tells every website: screen, language, fonts, hardware, and cookies. The report stays on this device." />
     <meta property="og:image" content="https://whatdotheyknow.app/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="What Does My Browser Know About Me? Live Check" />
-    <meta name="twitter:description" content="See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored." />
+    <meta name="twitter:description" content="See what your browser tells every website: screen, language, fonts, hardware, and cookies. The report stays on this device." />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script type="application/ld+json">
     {
@@ -65,6 +65,17 @@
       .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem}
       .main{flex:1;padding:2rem 0}
       .result-panel{max-width:760px;margin:0 auto 2rem;min-height:28rem;border:1px solid var(--border);border-radius:1rem;padding:1.25rem}
+      @media (max-width:720px){
+        .header{padding:.55rem 0}
+        .hero{text-align:left;padding:.7rem 0 .25rem}
+        .hero h1{font-size:1.7rem;line-height:1.05;margin:0 0 .3rem;max-width:none}
+        .hero p{margin:0 0 .35rem;font-size:1rem;max-width:none}
+        .privacy-badge{display:block;margin:.3rem 0 0;padding:0;border:0;border-radius:0;color:var(--text-s);font-size:.78rem;line-height:1.35}
+        .main{padding:.7rem 0}
+        .result-panel{min-height:22rem;border:0;border-top:2px solid var(--text-p);border-radius:0;padding:.65rem 0 0}
+        .result-panel h2{font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--text-s);margin:0 0 .25rem}
+        .result-lead{color:var(--accent);font-size:1.28rem;font-weight:750;line-height:1.2;min-height:4.1rem;margin:0}
+      }
     </style>
   </head>
   <body>
@@ -78,13 +89,13 @@
         <div class="container">
           <h1>What does my browser know about me?</h1>
           <p>Your browser shares device and setting details with every site you open, usually without a prompt. This page reads those same clues on your device and shows them here.</p>
-          <div class="privacy-badge">These checks run in your browser. Nothing is tracked or stored.</div>
+          <div class="privacy-badge">Your report stays on this device. We save only your theme and a demo fingerprint here, and a few checks use outside services.</div>
         </div>
       </section>
       <main class="main">
         <div class="container">
+          <div class="result-panel"><h2>Live result</h2><p>Running the live check…</p><p class="result-lead">Checking…</p></div>
           <p>This check stays in your browser. It does not look up your IP address.</p>
-          <div class="result-panel"><h2>Live result</h2><p>Running the live check…</p></div>
           <section class="faq">
             <h2>Common questions</h2>
           <details>

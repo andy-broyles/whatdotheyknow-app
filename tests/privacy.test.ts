@@ -359,17 +359,14 @@ describe('Network resilience, timeouts & non-blocking dual-stack', { concurrency
 
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const host = new URL(String(input)).hostname;
-      if (host === 'ipapi.co') {
-        return new Response(JSON.stringify({ error: true, reason: 'RateLimited', ip: '198.51.100.2' }), { status: 200 });
-      }
-      if (host === 'freeipapi.com') {
+      if (host === 'free.freeipapi.com' || host === 'freeipapi.com') {
         return new Response(
           JSON.stringify({
             ipAddress: '198.51.100.2',
             cityName: 'Denver',
             countryName: 'United States',
             regionName: 'Colorado',
-            timeZones: ['America/Denver'],
+            timeZone: 'America/Denver',
             asnOrganization: 'Example Fiber LLC',
             isProxy: false,
           }),

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SignalsGrid } from './components/SignalsGrid';
 import { RelatedChecks } from './components/SiteChrome';
+import { PRIVACY_PROMISE, SITE_URL } from './privacyCopy';
 import {
   type PrivacyData,
   getIPInfo,
@@ -39,29 +40,42 @@ import {
   sanitizeForPdf,
 } from './utils/privacy';
 
-// Plain link to X's compose page. No X script, no click tracker, no report data.
-const SITE_URL = 'https://whatdotheyknow.app/';
-const SHARE_ON_X_HREF =
-  'https://x.com/intent/tweet?text=' +
-  encodeURIComponent(
-    `Live check of what every website can learn from one visit. Runs in your browser. Nothing stored. ${SITE_URL}`,
-  );
+function shortGpu(webgl: PrivacyData['webgl']): string {
+  if (!webgl.available) return 'Graphics hidden';
+  if (/swiftshader|llvmpipe|softpipe/i.test(webgl.renderer)) return 'Software graphics';
+  const chip = webgl.renderer.replace(/^ANGLE \(/, '').replace(/\)$/, '').split(',')[0]?.trim();
+  return chip || webgl.renderer;
+}
 
-function ShareOnXLink({ className }: { className?: string }) {
-  return (
-    <a
-      className={className}
-      href={SHARE_ON_X_HREF}
-      target="_blank"
-      rel="noopener noreferrer"
-      title="Opens X in a new tab. Your report is not attached."
-    >
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.74l7.727-8.835L1.254 2.25H8.08l4.253 5.622L18.244 2.25zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-      </svg>
-      Share on X
-    </a>
-  );
+function shareLine(data: PrivacyData | null): string {
+  if (!data) return `A live check of what a website can see from one visit. ${SITE_URL}`;
+  const exp = computeExposure(data);
+  return `${exp.exposedCount} of ${exp.signals.length} tracking checks worked on my browser. ${SITE_URL}`;
+}
+
+function drawShareCard(data: PrivacyData): string {
+  const exp = computeExposure(data);
+  const canvas = document.createElement('canvas');
+  canvas.width = 840;
+  canvas.height = 440;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return '';
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#f4f4f5';
+  ctx.font = '700 36px sans-serif';
+  ctx.fillText('What a website just saw', 48, 80);
+  ctx.font = '500 28px sans-serif';
+  ctx.fillText(`${exp.exposedCount} of ${exp.signals.length} tracking checks worked`, 48, 150);
+  ctx.fillStyle = '#d4d4d8';
+  ctx.font = '400 22px sans-serif';
+  const city = data.ipInfo?.city && data.ipInfo.city !== 'Unknown' ? data.ipInfo.city : 'City not shown';
+  ctx.fillText(`Approximate city: ${city}`, 48, 220);
+  ctx.fillText(`Device: ${data.parsedUA.browser}`, 48, 260);
+  ctx.fillText(`Timezone: ${data.locale.timezone}`, 48, 300);
+  ctx.fillText('No IP address is on this card.', 48, 360);
+  ctx.fillText('whatdotheyknow.app', 48, 400);
+  return canvas.toDataURL('image/png');
 }
 
 const CANT_SEE = [
@@ -114,6 +128,8 @@ function App() {
   const [liveMessage, setLiveMessage] = useState('');
   const [downloadMenuOpen, setDownloadMenuOpen] = useState(false);
   const [redactDownload, setRedactDownload] = useState(false);
+  const [shareCard, setShareCard] = useState('');
+  const [shareStatus, setShareStatus] = useState('');
   const collectGen = useRef(0);
   const collectAbort = useRef<AbortController | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -127,10 +143,48 @@ function App() {
     setLiveMessage('Running live browser checks…');
 
     const ua = getUserAgent();
+    const parsedUA = parseUserAgent(ua);
+    const locale = getLocaleInfo();
+    const webgl = getWebGLInfo();
+    const screen = getScreenInfo();
+
+    // Show the first-screen facts before slower checks finish.
+    setData({
+      ipInfo: null,
+      fingerprint: 'Checking…',
+      canvasFingerprint: 'Checking…',
+      webgl,
+      webrtc: { localIPs: [], publicIPs: [], cgnatIPs: [], mdnsCandidates: [], leaking: false },
+      fonts: [],
+      adBlocker: false,
+      cookies: getCookieStatus(),
+      screen,
+      locale,
+      userAgent: ua,
+      parsedUA,
+      speedTests: [],
+      connection: getConnectionInfo(),
+      hardware: getHardwareInfo(),
+      referrer: getReferrer(),
+      doNotTrack: getDoNotTrack(),
+      gpc: getGlobalPrivacyControl(),
+      storageEstimate: null,
+      audioFingerprint: 'Checking…',
+      mediaDevices: null,
+      permissions: [],
+      clientHints: { supported: false, brands: [], mobile: null, platform: null, platformVersion: null, architecture: null, model: null, fullVersion: null },
+      preferences: getSystemPreferences(),
+      battery: null,
+      webdriver: getWebdriver(),
+      pdfViewerEnabled: getPdfViewerEnabled(),
+      speechVoices: null,
+      fpHistory: { previousId: null, previousDate: null, matches: null, saved: false },
+    });
+    setLoading(false);
 
     // Collect all data in parallel where possible. Dual-stack IPv4/IPv6
     // enrichment updates ipInfo non-blockingly so broken IPv6 routes don't stall load.
-    const [ipInfo, fingerprint, webrtc, adBlocker, audioFingerprint, mediaDevices, permissions, clientHints, battery, speechVoices, storageEstimate] = await Promise.all([
+    const [ipInfo, fingerprint, webrtc, adBlocker, mediaDevices, permissions, clientHints, battery, storageEstimate] = await Promise.all([
       getIPInfo(ac.signal, (enrichedIp) => {
         if (gen !== collectGen.current || ac.signal.aborted) return;
         setData(prev => prev ? { ...prev, ipInfo: enrichedIp } : null);
@@ -138,12 +192,10 @@ function App() {
       getBrowserFingerprint(),
       getWebRTCInfo(ac.signal),
       detectAdBlocker(ac.signal),
-      getAudioFingerprint(),
       getMediaDeviceCounts(),
       getPermissionStates(),
       getClientHints(),
       getBatteryInfo(),
-      getSpeechVoices(),
       // Measure origin storage BEFORE recording fingerprint history in localStorage.
       getStorageEstimate(),
     ]);
@@ -154,12 +206,8 @@ function App() {
 
     // Synchronous data
     const canvasFingerprint = getCanvasFingerprint();
-    const webgl = getWebGLInfo();
     const fonts = detectFonts();
     const cookies = getCookieStatus();
-    const screen = getScreenInfo();
-    const locale = getLocaleInfo();
-    const parsedUA = parseUserAgent(ua);
     const connection = getConnectionInfo();
     const hardware = getHardwareInfo();
     const referrer = getReferrer();
@@ -191,7 +239,7 @@ function App() {
       doNotTrack,
       gpc,
       storageEstimate,
-      audioFingerprint,
+      audioFingerprint: 'Checking…',
       mediaDevices,
       permissions,
       clientHints,
@@ -199,12 +247,17 @@ function App() {
       battery,
       webdriver,
       pdfViewerEnabled,
-      speechVoices,
+      speechVoices: null,
       fpHistory,
     });
 
     setLoading(false);
     setLiveMessage('Live browser check complete.');
+
+    void Promise.all([getAudioFingerprint(), getSpeechVoices()]).then(([audioFingerprint, speechVoices]) => {
+      if (gen !== collectGen.current || ac.signal.aborted) return;
+      setData(prev => prev ? { ...prev, audioFingerprint, speechVoices } : null);
+    });
 
     // Run speed tests after main data is loaded (non-blocking)
     runSpeedTests((results) => {
@@ -334,7 +387,7 @@ function App() {
           ['Timezone', `${data.locale.timezone} (${data.locale.utcOffset})`],
           ['Languages', data.locale.languages.join(', ')],
           ['Spoken voices', data.speechVoices ? `${data.speechVoices.count} (${data.speechVoices.names.join(', ') || 'names hidden'})` : 'Not available'],
-          ['Preferences', `${data.preferences.colorScheme} mode, reduced motion ${data.preferences.reducedMotion ? 'on' : 'off'}, contrast ${data.preferences.highContrast ? 'high' : 'normal'}, gamut ${data.preferences.colorGamut}, touch ${data.preferences.touchSupport ? 'yes (' + data.preferences.maxTouchPoints + ' points)' : 'no'}, ${data.preferences.pointerType}`],
+          ['Preferences', `${data.preferences.colorScheme} mode, reduced motion ${data.preferences.reducedMotion ? 'on' : 'off'}, contrast ${data.preferences.highContrast ? 'high' : 'normal'}, gamut ${data.preferences.colorGamut}, touch ${data.preferences.touchSupport ? 'yes (' + data.preferences.maxTouchPoints + (data.preferences.maxTouchPoints === 1 ? ' point)' : ' points)') : 'no'}, ${data.preferences.pointerType}`],
           ['Hardware', (data.hardware.hardwareConcurrency != null ? data.hardware.hardwareConcurrency + ' logical processors' : 'unknown processors') + (data.hardware.deviceMemory != null ? ', ~' + data.hardware.deviceMemory + ' GB RAM' : '')],
           ['Battery', data.battery ? `${data.battery.level}%${data.battery.charging ? ' (charging)' : ''}` : 'Not exposed'],
           ['Media devices', data.mediaDevices ? `${data.mediaDevices.videoinput} camera(s), ${data.mediaDevices.audioinput} mic(s), ${data.mediaDevices.audiooutput} speaker(s)${data.mediaDevices.labelsVisible ? '' : ' (names hidden; counts may be incomplete)'}` : 'Not available'],
@@ -488,6 +541,24 @@ function App() {
     setLiveMessage('Saved nickname cleared from this browser.');
   };
 
+  const cityValue = data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'a place this lookup could not name';
+  const deviceValue = data ? `${data.parsedUA.os}, with ${shortGpu(data.webgl).toLowerCase()}` : 'Checking…';
+  const clockValue = data?.locale.timezone ?? 'Checking…';
+  const recognizeValue = !data || data.fingerprint === 'Checking…'
+    ? 'Checking…'
+    : data.fingerprint !== 'Unable to generate'
+      ? 'can be recognized'
+      : 'hid the usual clues';
+  const cityDesktop = data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'Lookup blocked';
+  const deviceDesktop = data ? `${data.parsedUA.os} · ${shortGpu(data.webgl)}` : 'Checking…';
+  const recognizeDesktop = !data || data.fingerprint === 'Checking…'
+    ? 'Checking…'
+    : data.fingerprint !== 'Unable to generate'
+      ? 'Yes, from device clues'
+      : 'Not from these clues';
+  const scoreReady = Boolean(data && data.fingerprint !== 'Checking…');
+  const exposure = scoreReady && data ? computeExposure(data) : null;
+
   return (
     <>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -511,7 +582,7 @@ function App() {
             </svg>
             What Do They Know?
           </a>
-          <div className="header-actions">
+          <div className="header-actions header-actions-desktop">
             <button type="button" className="btn btn-secondary" onClick={() => handleCopyReport(false)} disabled={loading || !data} title="Copy full report to clipboard">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
@@ -596,6 +667,16 @@ function App() {
               )}
             </button>
           </div>
+          <details className="header-menu">
+            <summary className="btn btn-secondary">Menu</summary>
+            <div className="header-menu-panel">
+              <button type="button" className="btn btn-secondary" onClick={() => handleCopyReport(false)} disabled={loading || !data}>Copy report</button>
+              <button type="button" className="btn btn-secondary" onClick={() => handleCopyReport(true)} disabled={loading || !data}>Copy without IPs</button>
+              <button type="button" className="btn btn-secondary" onClick={() => handleDownloadReport('txt', true)} disabled={loading || !data}>Download text, IPs hidden</button>
+              <button type="button" className="btn btn-primary" onClick={handleRefresh} disabled={loading}>Refresh</button>
+              <button type="button" className="btn btn-secondary" onClick={handleToggleTheme}>{darkMode ? 'Light mode' : 'Dark mode'}</button>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -603,55 +684,120 @@ function App() {
       <section className="hero">
         <div className="container">
           <h1>What does the internet know about me?</h1>
-          <p>See what the internet knows about you from a single visit: roughly where you are, what device and browser you’re on, and a fingerprint (“nickname”) that can follow you without cookies.</p>
-          <div className="privacy-badge">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-              <path d="M9 12l2 2 4-4"/>
-            </svg>
-            These checks run in your browser. Nothing is tracked or stored.
+          <p>You just opened a page. Here is what it can already see.</p>
+          <div className="privacy-badge">{PRIVACY_PROMISE}</div>
+          <div className="fact-grid" aria-live="polite">
+            <div className={`fact${cityValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Approximate city</span><strong><span className="fact-lead">You’re in</span><span className="fact-desktop">{cityDesktop}</span><span className="fact-value">{cityValue}</span></strong></div>
+            <div className={`fact${deviceValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Device and graphics</span><strong><span className="fact-lead">You’re on</span><span className="fact-desktop">{deviceDesktop}</span><span className="fact-value">{deviceValue}</span></strong></div>
+            <div className={`fact${clockValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Timezone</span><strong><span className="fact-lead">Your clock says</span><span className="fact-desktop">{clockValue}</span><span className="fact-value">{clockValue}</span></strong></div>
+            <div className={`fact${recognizeValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Can this browser be recognized?</span><strong><span className="fact-lead">This browser</span><span className="fact-desktop">{recognizeDesktop}</span><span className="fact-value">{recognizeValue}</span></strong></div>
           </div>
+          <p className={`hero-score${exposure ? ` is-ready level-${exposure.level}` : ''}`} aria-live="polite">
+            {exposure ? (
+              <><strong>{exposure.exposedCount}/{exposure.signals.length}</strong><span>{exposure.exposedCount} of {exposure.signals.length} tracking checks worked</span></>
+            ) : (
+              <><strong>–/–</strong><span>Checking tracking checks…</span></>
+            )}
+          </p>
         </div>
       </section>
 
       {/* Main Content */}
       <main className="main">
         <div className="container">
-          {!loading && data && (() => {
-            const exp = computeExposure(data);
-            const levelColor = exp.level === 'low' ? 'var(--success)' : exp.level === 'medium' ? 'var(--warning)' : 'var(--danger)';
-            const levelLabel = exp.level === 'low' ? 'a little' : exp.level === 'medium' ? 'a fair amount' : 'a lot';
-            return (
-              <section className="summary-panel" aria-label="How much sites can see">
-                <div className="summary-headline">
-                  <div>
-                    <h2>How much can sites see: <span style={{ color: levelColor }}>{levelLabel}</span></h2>
-                    <p className="summary-sub">
-                      {exp.exposedCount} of {exp.signals.length} tracking methods work in this browser.
-                      That’s a tally of techniques, not how unique you are among everyone on the internet.
-                      For that kind of score, use <a href="https://coveryourtracks.eff.org/" target="_blank" rel="noopener noreferrer">EFF’s Cover Your Tracks</a>.
-                    </p>
+          <section className="summary-panel" aria-label="How much sites can see">
+            {data && data.fingerprint !== 'Checking…' ? (() => {
+              const exp = computeExposure(data);
+              const levelColor = exp.level === 'low' ? 'var(--success)' : exp.level === 'medium' ? 'var(--warning)' : 'var(--danger)';
+              const levelLabel = exp.level === 'low' ? 'a little' : exp.level === 'medium' ? 'a fair amount' : 'a lot';
+              return (
+                <>
+                  <div className="summary-headline">
+                    <div>
+                      <h2>How much can sites see: <span style={{ color: levelColor }}>{levelLabel}</span></h2>
+                      <p className="summary-sub">
+                        {exp.exposedCount} of {exp.signals.length} tracking checks worked in this browser.
+                      </p>
+                    </div>
+                    <div className="summary-score" style={{ borderColor: levelColor, color: levelColor }}>
+                      {exp.exposedCount}/{exp.signals.length}
+                    </div>
                   </div>
-                  <div className="summary-score" style={{ borderColor: levelColor, color: levelColor }}>
-                    {exp.exposedCount}/{exp.signals.length}
-                  </div>
-                </div>
-                <ul className="summary-signals">
-                  {exp.signals.map((s, i) => (
-                    <li key={i} className={s.exposed ? 'signal-exposed' : 'signal-safe'}>
-                      <span className="signal-dot" aria-hidden="true">{s.exposed ? '●' : '○'}</span>
-                      <span className="signal-label">{s.label}</span>
-                      <span className="signal-detail">{s.detail}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="share-row">
-                  <ShareOnXLink className="share-x" />
-                  <span className="share-hint">Opens X. Your report stays on this device.</span>
+                  <ul className="summary-signals">
+                    {exp.signals.map((s, i) => (
+                      <li key={i} className={s.exposed ? 'signal-exposed' : 'signal-safe'}>
+                        <span className="signal-dot" aria-hidden="true">{s.exposed ? '●' : '○'}</span>
+                        <span className="signal-label">{s.label}</span>
+                        <span className="signal-detail">{s.detail}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              );
+            })() : (
+              <p className="summary-sub">Checking what this browser exposes…</p>
+            )}
+          </section>
+          {data && data.fingerprint !== 'Checking…' && (
+            <>
+              <section className="fix-panel" aria-labelledby="fix-heading">
+                <h2 id="fix-heading">Three fixes for this browser</h2>
+                <ol>
+                  <li>{data.gpc === 'Enabled' ? 'Keep Global Privacy Control on. It asks sites not to sell or share your data.' : 'Turn on Global Privacy Control so sites get a don’t-sell signal.'}</li>
+                  <li>{data.adBlocker ? 'Keep the tracker blocker. It stops many companies from collecting these clues.' : 'Use a tracker blocker such as uBlock Origin, or Firefox tracking protection.'}</li>
+                  <li>To make the nickname change, use Brave’s randomization or the Tor Browser. Deleting cookies does not change it.</li>
+                </ol>
+              </section>
+              <section className="visit-panel" aria-labelledby="visit-heading">
+                <h2 id="visit-heading">Since your last visit</h2>
+                <p>
+                  {data.fpHistory.matches === true && data.fpHistory.previousDate
+                    ? `This browser showed the same nickname as on ${new Date(data.fpHistory.previousDate).toLocaleString()}.`
+                    : data.fpHistory.matches === false && data.fpHistory.previousDate
+                      ? `The nickname changed since ${new Date(data.fpHistory.previousDate).toLocaleString()}.`
+                      : data.fpHistory.saved === false
+                        ? 'No nickname is saved in this browser.'
+                        : 'This is the first visit saved on this device.'}
+                  {' '}
+                  <button type="button" className="inline-link-btn" onClick={handleClearHistory}>Clear saved nickname</button>
                 </p>
               </section>
-            );
-          })()}
+              <section className="share-card" aria-labelledby="share-heading">
+                <h2 id="share-heading">Share a result card</h2>
+                <p>The card stays on this device. It does not include your IP address.</p>
+                {shareCard ? <img src={shareCard} alt="Share card with tracking check count, city, browser, and timezone. No IP address." width={840} height={440} /> : null}
+                <div className="share-actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => setShareCard(drawShareCard(data))}>Make card</button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={async () => {
+                      const text = shareLine(data);
+                      try {
+                        if (navigator.share) {
+                          await navigator.share({ title: 'What a website just saw', text });
+                          setShareStatus('Shared.');
+                        } else {
+                          await navigator.clipboard.writeText(text);
+                          setShareStatus('Copied. This browser has no share sheet.');
+                        }
+                      } catch {
+                        setShareStatus('Share cancelled.');
+                      }
+                    }}
+                  >
+                    Share
+                  </button>
+                </div>
+                {shareStatus ? <p>{shareStatus}</p> : null}
+              </section>
+            </>
+          )}
+          <nav className="jump-nav" aria-label="Jump to a section">
+            <a href="#location">Location</a>
+            <a href="#device">Device</a>
+            <a href="#tracking">Tracking</a>
+          </nav>
           <h2 className="section-heading">What information your browser reveals to every website</h2>
           <p className="section-sub">
             Every site you open can see your IP address and rough location, internet provider, browser fingerprint, graphics chip, installed fonts, screen size, hardware, cookies, and whether WebRTC exposes a different public IP.
@@ -750,9 +896,7 @@ function App() {
               <details>
                 <summary><span>How much does the internet know about me?</span></summary>
                 <p>
-                  This page counts how many tracking methods work in your browser. It is not a score of how unique you
-                  are. For that, you need a crowd to compare against: use{' '}
-                  <a href="https://coveryourtracks.eff.org/" target="_blank" rel="noopener noreferrer">EFF’s Cover Your Tracks</a>.
+                  This page counts how many tracking checks work in your browser. It does not compare you with other people.
                 </p>
               </details>
               <details>
@@ -776,13 +920,11 @@ function App() {
             <strong>Privacy:</strong> Your report stays on this computer. We never see it. A few tests ask other
             companies for help (where you are, the video-call leak, whether ads are blocked, a speed check), so those
             companies see your internet address, same as any website would. The ⓘ on a card says who it talked to.
-            This browser keeps your light/dark choice and the nickname demo until you clear them.
+            {PRIVACY_PROMISE}
           </p>
           <p>
             Tom suggested making this. Built with privacy in mind.{' '}
             <a href="https://github.com/andy-broyles/whatdotheyknow-app" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
-            {' · '}
-            <ShareOnXLink />
             {' · '}
             <a href="https://ko-fi.com/andybroyles" target="_blank" rel="noopener noreferrer">Tip the developer</a>
           </p>

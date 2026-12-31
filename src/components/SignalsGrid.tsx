@@ -38,10 +38,11 @@ export function SignalsGrid({
   return (
     <div className="cards-grid">
       <SignalCard
+        id="location"
         icon={<Icon><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></Icon>}
         iconTone="blue"
         title="Where you are (from your IP)"
-        info="We ask a location service (ipapi.co, then freeipapi.com, then ipwho.is) for your internet address and city. To see both the older kind of address (IPv4) and the newer kind (IPv6), we also ask ipify.org. Your browser makes those requests; those companies see your IP the way any website does. If the lookups time out or are blocked, we show what we got."
+        info="We ask freeipapi.com, then ipwho.is if needed, for your internet address and city. To see both the older kind of address (IPv4) and the newer kind (IPv6), we also ask ipify.org. Your browser makes those requests; those companies see your IP the way any website does. If the lookups time out or are blocked, we show what we got."
         explanation="Your internet address (IP) is like a return address for every site you visit. It usually shows your city and who provides your internet. You can have two kinds at once: IPv4 and IPv6. Sites may see either. Some VPNs only hide IPv4, so the IPv6 line is the one to check. Sites can often tell a VPN or proxy from a home connection. A datacenter address is not the same as a VPN, so we only flag VPN or proxy when the lookup service actually reports that."
         tip={<>A reputable VPN or the Tor Browser changes the address sites see — if you use a VPN, confirm it covers IPv6, or turn IPv6 off. Check the “VPN/proxy visible” row: sites can usually tell you’re on a VPN even though they can’t see through it.</>}
         loading={loading}
@@ -95,6 +96,7 @@ export function SignalsGrid({
       </SignalCard>
 
       <SignalCard
+        id="device"
         icon={<Icon><path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/></Icon>}
         iconTone="purple"
         title="Device nickname (browser fingerprint)"
@@ -234,7 +236,7 @@ export function SignalsGrid({
               <div className="card-detail">
                 <span className="card-detail-label">Spoken voices</span>
                 <span className="card-detail-value">
-                  {data.speechVoices.count === 0 ? 'None listed yet' : data.speechVoices.count}
+                  {data.speechVoices.count === 0 ? 'None listed' : data.speechVoices.count}
                 </span>
               </div>
               {data.speechVoices.names.length > 0 && (
@@ -407,6 +409,7 @@ export function SignalsGrid({
       </SignalCard>
 
       <SignalCard
+        id="tracking"
         icon={<Icon><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></Icon>}
         iconTone="green"
         title="Ad blocker"
@@ -718,7 +721,7 @@ export function SignalsGrid({
           </div>
           <div className="card-detail">
             <span className="card-detail-label">Touch</span>
-            <span className="card-detail-value">{data?.preferences.touchSupport ? `Yes (${data.preferences.maxTouchPoints} points)` : 'No'}</span>
+            <span className="card-detail-value">{data?.preferences.touchSupport ? `Yes (${data.preferences.maxTouchPoints} ${data.preferences.maxTouchPoints === 1 ? 'point' : 'points'})` : 'No'}</span>
           </div>
           <div className="card-detail">
             <span className="card-detail-label">Mouse or touch</span>

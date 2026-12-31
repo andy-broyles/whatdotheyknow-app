@@ -8,7 +8,7 @@
 
     <!-- Primary Meta Tags (SEO) -->
     <title>What Does the Internet Know About Me? See What Sites See</title>
-    <meta name="description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test—nothing stored or tracked." />
+    <meta name="description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. The report stays on this device." />
     <link rel="canonical" href="https://whatdotheyknow.app/" />
 
     <!-- Robots: allow indexing -->
@@ -19,7 +19,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://whatdotheyknow.app/" />
     <meta property="og:title" content="What Does the Internet Know About Me? See What Sites See" />
-    <meta property="og:description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test—nothing stored or tracked." />
+    <meta property="og:description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. The report stays on this device." />
     <meta property="og:image" content="https://whatdotheyknow.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -30,7 +30,7 @@
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="What Does the Internet Know About Me? See What Sites See" />
-    <meta name="twitter:description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test—nothing stored or tracked." />
+    <meta name="twitter:description" content="See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. The report stays on this device." />
     <meta name="twitter:image" content="https://whatdotheyknow.app/og-image.png" />
 
     <!-- Favicon -->
@@ -49,7 +49,7 @@
             "See What the Internet Knows About You"
           ],
           "url": "https://whatdotheyknow.app/",
-          "description": "See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. Live test in your browser—nothing stored or tracked.",
+          "description": "See what the internet knows about you from one visit: IP location, browser fingerprint, GPU, fonts, and WebRTC leaks. The report stays on this device.",
           "applicationCategory": "UtilitiesApplication",
           "operatingSystem": "Any",
           "isAccessibleForFree": true,
@@ -158,6 +158,29 @@
       .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
       @keyframes spin{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+      .fact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.9rem;min-height:9.5rem}
+      .fact{min-height:4.4rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.75rem}
+      .fact>span{display:block;color:var(--text-m);font-size:.75rem}
+      .fact strong{display:block;margin-top:.2rem}
+      .fact-lead,.hero-score{display:none}
+      .fact-desktop{color:inherit;font-size:inherit}
+      .fact-value{display:none}
+      @media (max-width:720px){
+        .hero{padding:.7rem 0 .55rem;text-align:left;background:var(--bg-p)}
+        .hero h1{font-size:1.7rem;line-height:1.02;letter-spacing:-.045em;margin-bottom:.3rem}
+        .hero p{margin:0 0 .35rem;font-size:1rem}
+        .privacy-badge{display:block;margin:0 0 .65rem;padding:0;border:0;border-radius:0;background:none;color:var(--text-s);font-size:.78rem;line-height:1.35}
+        .fact-grid{display:flex;flex-direction:column;gap:0;margin:0;min-height:14.4rem}
+        .fact{min-height:3.6rem;padding:.28rem 0 .32rem;border:0;border-bottom:1px solid var(--border)}
+        .fact>span{display:none}
+        .fact strong{display:block;margin:0}
+        .fact-lead{display:block;color:var(--text-s);font-size:.78rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+        .fact-desktop{display:none}
+        .fact-value{display:block;color:var(--accent);font-size:1.55rem;line-height:1.12;letter-spacing:-.035em;font-weight:750}
+        .hero-score{display:flex;align-items:baseline;gap:.7rem;min-height:2.8rem;margin:.7rem 0 0;padding-top:.55rem;border-top:2px solid var(--text-p)}
+        .hero-score strong{font-size:2rem;letter-spacing:-.04em;line-height:1}
+        .hero-score span{color:var(--text-s);font-size:.92rem}
+      }
     </style>
   </head>
   <body>
@@ -171,8 +194,15 @@
       <section class="hero">
         <div class="container">
           <h1>What does the internet know about me?</h1>
-          <p>See what the internet knows about you from a single visit: roughly where you are, what device and browser you’re on, and a fingerprint (“nickname”) that can follow you without cookies.</p>
-          <div class="privacy-badge">These checks run in your browser. Nothing is tracked or stored.</div>
+          <p>You just opened a page. Here is what it can already see.</p>
+          <div class="privacy-badge">Your report stays on this device. We save only your theme and a demo fingerprint here, and a few checks use outside services.</div>
+          <div class="fact-grid">
+            <div class="fact"><span>Approximate city</span><strong><span class="fact-lead">You’re in</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+            <div class="fact"><span>Device and graphics</span><strong><span class="fact-lead">You’re on</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+            <div class="fact"><span>Timezone</span><strong><span class="fact-lead">Your clock says</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+            <div class="fact"><span>Can this browser be recognized?</span><strong><span class="fact-lead">This browser</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+          </div>
+          <p class="hero-score"><strong>–/–</strong><span>Checking tracking checks…</span></p>
         </div>
       </section>
       <main class="main">

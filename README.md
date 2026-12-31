@@ -39,7 +39,7 @@ These pages target nearby searches and reuse the same in-browser checks as the h
 **Nothing is stored or logged by our servers**, and there are no analytics or tracking scripts. Responses are served with `Referrer-Policy: no-referrer` and a strict `Content-Security-Policy` so third-party lookups do not receive a `Referer` header pointing back to this site.
 
 To be exact about what leaves your browser during a check:
-- **IP & geolocation**: queries `ipapi.co`, falling back to `freeipapi.com` and `ipwho.is`, plus `api.ipify.org` / `api6.ipify.org` to detect dual-stack IPv4 and IPv6
+- **IP & geolocation**: queries `freeipapi.com`, falling back to `ipwho.is`, plus `api.ipify.org` / `api6.ipify.org` to detect dual-stack IPv4 and IPv6
 - **WebRTC test**: contacts Google's public STUN server (`stun.l.google.com:19302`)
 - **Ad-blocker check**: only if DOM ad-bait isn't hidden, sends a `HEAD` request to `pagead2.googlesyndication.com`
 - **Response-time check**: sends `HEAD` requests for `favicon.ico` on Google, Cloudflare, AWS, Azure, and GitHub
