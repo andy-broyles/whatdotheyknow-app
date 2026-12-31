@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { RelatedChecks, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { useTheme } from '../hooks/useTheme';
-import { siblingPages, type ToolPageMeta } from '../seo/pages';
+import { type ToolPageMeta } from '../seo/pages';
 import { clearFingerprintHistory } from '../utils/privacy';
+import { PRIVACY_PROMISE } from '../privacyCopy';
 import {
   placeholderRows,
   runFocusedCheck,
@@ -97,6 +98,12 @@ function GoogleAccountLinks() {
 function PqExplainer() {
   return (
     <section className="explainer pq-explainer" aria-labelledby="pq-limit-heading">
+      <h2>In plain language</h2>
+      <p>
+        When your browser opens a secure page, it agrees on a lock with the site. Newer browsers can use a stronger
+        lock called X25519MLKEM768. This page cannot see which lock your visit used, so it does not guess. Use the
+        checks below if you want to see the real result for a connection.
+      </p>
       <h2 id="pq-limit-heading">Why this page does not run a live handshake test</h2>
       <p>
         Hybrid post-quantum key exchange, usually named <code>X25519MLKEM768</code>, combines classical X25519 with
@@ -238,17 +245,12 @@ export function ToolPage({ page }: { page: ToolPageMeta }) {
         <div className="container">
           <p className="crumb"><a href="/">Home</a></p>
           <h1>{page.h1}</h1>
-          <p>{page.lead}</p>
-          <div className="privacy-badge">
-            {page.slug === 'pq'
-              ? 'This explainer does not run a handshake test. Nothing is tracked or stored.'
-              : 'These checks run in your browser. Nothing is tracked or stored.'}
-          </div>
+          <p>{page.slug === 'pq' ? 'A plain answer first, then the technical notes.' : page.lead.split('. ')[0] + '.'}</p>
+          <div className="privacy-badge">{PRIVACY_PROMISE}</div>
         </div>
       </section>
       <main className="main">
         <div className="container">
-          <p className="outside-note">{page.outside}</p>
           {page.slug === 'pq' ? (
             <PqExplainer />
           ) : (
@@ -285,6 +287,7 @@ export function ToolPage({ page }: { page: ToolPageMeta }) {
               }
             />
           )}
+          <p className="outside-note">{page.outside}</p>
           {page.slug === 'google' && <GoogleAccountLinks />}
           <Sources slug={page.slug} />
           <section className="faq" aria-labelledby="faq-heading">
@@ -299,15 +302,6 @@ export function ToolPage({ page }: { page: ToolPageMeta }) {
             </div>
           </section>
           <RelatedChecks currentPath={page.path} />
-          <p className="sibling-note">
-            Other checks:{' '}
-            {siblingPages(page.path).map((sibling, index) => (
-              <span key={sibling.path}>
-                {index > 0 ? ' · ' : ''}
-                <a href={sibling.path}>{sibling.h1}</a>
-              </span>
-            ))}
-          </p>
         </div>
       </main>
       <SiteFooter />

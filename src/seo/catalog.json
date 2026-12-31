@@ -6,7 +6,7 @@
       "path": "/what-does-my-browser-know-about-me/",
       "query": "what does my browser know about me",
       "title": "What Does My Browser Know About Me? Live Check",
-      "description": "See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored.",
+      "description": "See what your browser tells every website: screen, language, fonts, hardware, and cookies. The report stays on this device.",
       "h1": "What does my browser know about me?",
       "lead": "Your browser shares device and setting details with every site you open, usually without a prompt. This page reads those same clues on your device and shows them here.",
       "outside": "This check stays in your browser. It does not look up your IP address.",
@@ -57,7 +57,7 @@
       "description": "See your public IPv4 and IPv6 addresses, rough city, and internet provider. Live lookup. The location services we call can see your IP, same as any website.",
       "h1": "What is my IP address?",
       "lead": "Every website you open can see the public internet address this device is using. This page asks lookup services for that address, the rough place it maps to, and the provider name.",
-      "outside": "This check calls ipapi.co, then freeipapi.com or ipwho.is if needed, plus api.ipify.org and api6.ipify.org to see IPv4 and IPv6. Those companies see your IP address. They do not receive a report from this site.",
+      "outside": "This check calls freeipapi.com, then ipwho.is if needed, plus api.ipify.org and api6.ipify.org to see IPv4 and IPv6. Those companies see your IP address. They do not receive a report from this site.",
       "faqs": [
         {
           "q": "What is my IP address?",
@@ -153,7 +153,7 @@
       "description": "See whether a lookup service flags your IP as a VPN or proxy, whether IPv6 is visible, and whether WebRTC shows a different public address. Not a guarantee.",
       "h1": "Does my IP look like a VPN?",
       "lead": "This check shows the public address sites see, whether a lookup service reports VPN or proxy, and whether video-call setup reveals a different public IP. A missing flag is not proof that a VPN is off, and a flag is not proof that it is on.",
-      "outside": "The IP lookup calls ipapi.co, freeipapi.com, or ipwho.is, plus ipify.org for IPv4 and IPv6. The WebRTC part contacts Google’s STUN server. Those services see your IP address.",
+      "outside": "The IP lookup calls freeipapi.com or ipwho.is, plus ipify.org for IPv4 and IPv6. The WebRTC part contacts Google’s STUN server. Those services see your IP address.",
       "faqs": [
         {
           "q": "How can a site tell I am using a VPN?",

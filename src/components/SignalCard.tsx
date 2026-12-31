@@ -30,6 +30,7 @@ function Tip({ children }: { children: ReactNode }) {
 }
 
 export function SignalCard({
+  id,
   icon,
   iconTone,
   title,
@@ -41,6 +42,7 @@ export function SignalCard({
   loadingLabel = 'Loading...',
   children,
 }: {
+  id?: string;
   icon: ReactNode;
   iconTone: IconTone;
   title: string;
@@ -53,7 +55,7 @@ export function SignalCard({
   children: ReactNode;
 }) {
   return (
-    <div className="card">
+    <div className="card" id={id}>
       <div className="card-header">
         <div className="card-title">
           <div className={`card-icon ${iconTone}`}>{icon}</div>
@@ -66,8 +68,12 @@ export function SignalCard({
           <div className="loading"><div className="spinner"></div> {loadingLabel}</div>
         ) : children}
       </div>
-      <p className="card-explanation">{explanation}</p>
-      <Tip>{tip}</Tip>
+      <details className="card-more">
+        <summary>Details</summary>
+        <p className="card-explanation">{explanation}</p>
+        <Tip>{tip}</Tip>
+        <p className="card-how">{info}</p>
+      </details>
     </div>
   );
 }

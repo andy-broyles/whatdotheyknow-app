@@ -91,11 +91,7 @@ for (const page of catalog.pages) {
         <div class="container">
           <h1>${escapeHtml(page.h1)}</h1>
           <p>${escapeHtml(page.lead)}</p>
-          <div class="privacy-badge">${
-            page.slug === 'pq'
-              ? 'This explainer does not run a handshake test. Nothing is tracked or stored.'
-              : 'These checks run in your browser. Nothing is tracked or stored.'
-          }</div>
+          <div class="privacy-badge">Your report stays on this device. We save only your theme and a demo fingerprint here, and a few checks use outside services.</div>
         </div>
       </section>
       <main class="main">

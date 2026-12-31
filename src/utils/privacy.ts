@@ -251,35 +251,17 @@ export async function getIPInfo(
 
   const apis = [
     {
-      url: 'https://ipapi.co/json/',
-      parse: (data: Record<string, unknown>) => {
-        if (data.error === true) return null;
-        return {
-          ip: typeof data.ip === 'string' ? normalizeIP(data.ip) : '',
-          city: (data.city as string) || 'Unknown',
-          country: (data.country_name as string) || 'Unknown',
-          region: (data.region as string) || 'Unknown',
-          isp: (data.org as string) || 'Unknown',
-          timezone: (data.timezone as string) || 'Unknown',
-          latitude: (data.latitude as number) || 0,
-          longitude: (data.longitude as number) || 0,
-          vpnOrProxy: null, // ipapi.co free tier doesn't report proxy status
-          source: 'ipapi.co',
-        };
-      },
-    },
-    {
-      url: 'https://freeipapi.com/api/json',
+      // freeipapi.com/api/json now redirects here. Call the current URL directly
+      // so the browser does not spend a failed hop on a rate-limited provider.
+      url: 'https://free.freeipapi.com/api/v1/json',
       parse: (data: Record<string, unknown>) => ({
         ip: typeof data.ipAddress === 'string' ? normalizeIP(data.ipAddress) : '',
         city: (data.cityName as string) || 'Unknown',
         country: (data.countryName as string) || 'Unknown',
         region: (data.regionName as string) || 'Unknown',
         isp: (data.asnOrganization as string) || (data.isp as string) || 'Unknown',
-        timezone:
-          (data.timeZone as string) ||
-          (Array.isArray(data.timeZones) && typeof data.timeZones[0] === 'string' ? data.timeZones[0] : '') ||
-          'Unknown',
+        // timeZones is a country list, not this visitor's zone. Do not guess.
+        timezone: typeof data.timeZone === 'string' && data.timeZone ? data.timeZone : 'Unknown',
         latitude: (data.latitude as number) || 0,
         longitude: (data.longitude as number) || 0,
         vpnOrProxy: typeof data.isProxy === 'boolean' ? data.isProxy : null,

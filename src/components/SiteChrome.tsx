@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { TOOL_PAGES } from '../seo/pages';
+import { PRIVACY_PROMISE } from '../privacyCopy';
 
 export function SiteHeader({
   darkMode,
@@ -28,7 +29,7 @@ export function SiteHeader({
           </svg>
           What Do They Know?
         </a>
-        <div className="header-actions">
+        <div className="header-actions header-actions-desktop">
           {actions}
           <button
             type="button"
@@ -50,6 +51,15 @@ export function SiteHeader({
             )}
           </button>
         </div>
+        <details className="header-menu">
+          <summary className="btn btn-secondary">Menu</summary>
+          <div className="header-menu-panel">
+            {actions}
+            <button type="button" className="btn btn-secondary" onClick={onToggleTheme}>
+              {darkMode ? 'Light mode' : 'Dark mode'}
+            </button>
+          </div>
+        </details>
       </div>
     </header>
   );
@@ -60,10 +70,7 @@ export function SiteFooter() {
     <footer className="footer">
       <div className="container">
         <p style={{ marginBottom: '0.5rem' }}>
-          <strong>Privacy:</strong> Your report stays on this computer. We never see it. A few tests ask other
-          companies for help (where you are, the video-call leak, whether ads are blocked, a speed check), so those
-          companies see your internet address, same as any website would. Each focused check says when it calls an
-          outside service. This browser keeps your light/dark choice and the nickname demo until you clear them.
+          <strong>Privacy:</strong> {PRIVACY_PROMISE}
         </p>
         <p className="footer-links">
           <a href="/">Full live check</a>
@@ -104,7 +111,7 @@ export function RelatedChecks({ currentPath }: { currentPath?: string }) {
         {TOOL_PAGES.filter((page) => page.path !== currentPath).map((page) => (
           <li key={page.path}>
             <a href={page.path}>{page.h1}</a>
-            <span>Search: {page.query}</span>
+            <span>{page.slug === 'pq' ? 'Plain explanation, no live handshake test' : 'Live check'}</span>
           </li>
         ))}
       </ul>
