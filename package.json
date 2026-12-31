@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && tsc -p tsconfig.test.json && vite build",
-    "test": "node --test tests/privacy.test.ts",
+    "test": "node --test tests/privacy.test.ts tests/seo.test.ts",
     "preview": "vite preview"
   },
   "devDependencies": {

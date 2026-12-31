@@ -4,6 +4,19 @@ A live privacy check that shows what websites can learn about you from a single 
 
 **Live site:** [whatdotheyknow.app](https://whatdotheyknow.app)
 
+## Focused checks
+
+These pages target nearby searches and reuse the same in-browser checks as the homepage:
+
+- [`/what-does-my-browser-know-about-me/`](https://whatdotheyknow.app/what-does-my-browser-know-about-me/) — what the browser shares with every site
+- [`/browser-fingerprint-test/`](https://whatdotheyknow.app/browser-fingerprint-test/) — live fingerprint values, not a uniqueness score
+- [`/what-is-my-ip/`](https://whatdotheyknow.app/what-is-my-ip/) — public IPv4/IPv6, rough location, provider
+- [`/am-i-being-tracked/`](https://whatdotheyknow.app/am-i-being-tracked/) — cookies, ad blocking, Do Not Track, Global Privacy Control
+- [`/what-does-google-know-about-me/`](https://whatdotheyknow.app/what-does-google-know-about-me/) — visit clues plus links to Google’s own account pages
+- [`/webrtc-leak-test/`](https://whatdotheyknow.app/webrtc-leak-test/) — WebRTC public IP comparison
+- [`/vpn-check/`](https://whatdotheyknow.app/vpn-check/) — lookup-provider VPN/proxy flag, IPv6, timezone clue, WebRTC
+- [`/post-quantum-browser-check/`](https://whatdotheyknow.app/post-quantum-browser-check/) — explainer only. This site cannot read the negotiated TLS key exchange, so the page links official browser docs and real test pages instead of guessing.
+
 ## Features
 
 - **Tracking Exposure Summary** - Counts how many tracking surfaces your browser exposes (honest heuristic, not fake entropy math; links to EFF's Cover Your Tracks for crowd uniqueness)

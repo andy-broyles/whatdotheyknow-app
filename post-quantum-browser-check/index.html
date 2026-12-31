@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <script>try{var t=localStorage.getItem('wdtk-theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light')}catch{}</script>
+    <title>Is Your Browser Post-Quantum Ready? TLS Key Exchange Explained</title>
+    <meta name="description" content="Learn what X25519MLKEM768 means and which browsers offer it. This page cannot read the TLS handshake, so it links official docs and real test pages instead of guessing." />
+    <link rel="canonical" href="https://whatdotheyknow.app/post-quantum-browser-check/" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://whatdotheyknow.app/post-quantum-browser-check/" />
+    <meta property="og:title" content="Is Your Browser Post-Quantum Ready? TLS Key Exchange Explained" />
+    <meta property="og:description" content="Learn what X25519MLKEM768 means and which browsers offer it. This page cannot read the TLS handshake, so it links official docs and real test pages instead of guessing." />
+    <meta property="og:image" content="https://whatdotheyknow.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Is Your Browser Post-Quantum Ready? TLS Key Exchange Explained" />
+    <meta name="twitter:description" content="Learn what X25519MLKEM768 means and which browsers offer it. This page cannot read the TLS handshake, so it links official docs and real test pages instead of guessing." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Can this website see whether my connection used X25519MLKEM768?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. The TLS handshake happens below the page. Browser JavaScript can see the HTTP protocol, such as HTTP/2, but not the negotiated key-exchange group. This site is a static app on Vercel, and Vercel’s documented request headers do not include the negotiated group name. A JA3 or JA4 hash is a fingerprint of the client hello, not the group the server selected."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which browsers offer hybrid post-quantum key exchange?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Google’s Chrome team switched Chrome to ML-KEM in Chrome 131. Mozilla says Firefox has supported post-quantum TLS since October 2024, and desktop Firefox 132 enabled the hybrid by default. Apple says iOS 26, iPadOS 26, macOS Tahoe 26, and visionOS 26 advertise X25519MLKEM768 automatically. The server must also support it, or the connection falls back to a classical group."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Where can I see the real negotiated key exchange?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Use a tool that terminates or inspects TLS. Cloudflare’s post-quantum page and its /cdn-cgi/trace output include a kex line. Chrome’s Privacy and security panel shows connection details for an origin. Firefox’s Network Monitor Security tab includes a Key Exchange Group field. Those checks describe the connection to that host, not a guess from this page."
+          }
+        }
+      ]
+    }
+    </script>
+    <style>
+      :root{--bg-p:#000;--bg-s:#111;--text-p:#fff;--text-s:#d4d4d4;--text-m:#a3a3a3;--border:rgba(255,255,255,.12);--accent:#818cf8;--ok:#4ade80}
+      [data-theme=light]{--bg-p:#fff;--bg-s:#f4f4f4;--text-p:#000;--text-s:#262626;--text-m:#525252;--border:rgba(0,0,0,.12);--accent:#4f46e5;--ok:#16a34a}
+      *{margin:0;padding:0;box-sizing:border-box}
+      body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-p);color:var(--text-p);line-height:1.6;min-height:100vh}
+      #root{min-height:100vh;display:flex;flex-direction:column}
+      .container{max-width:1200px;margin:0 auto;padding:0 1rem;width:100%}
+      .header{background:var(--bg-p);border-bottom:1px solid var(--border);padding:1rem 0}
+      .logo{display:flex;align-items:center;gap:.75rem;font-weight:700;font-size:1.25rem;color:var(--text-p);text-decoration:none}
+      .hero{text-align:center;padding:3rem 0 2rem}
+      .hero h1{font-size:clamp(1.75rem,5vw,2.75rem);font-weight:800;letter-spacing:-.03em;margin-bottom:1rem}
+      .hero p{color:var(--text-s);font-size:1.125rem;max-width:640px;margin:0 auto 1.5rem}
+      .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem}
+      .main{flex:1;padding:2rem 0}
+      .result-panel{max-width:760px;margin:0 auto 2rem;min-height:28rem;border:1px solid var(--border);border-radius:1rem;padding:1.25rem}
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <header class="header">
+        <div class="container">
+          <a href="/" class="logo">What Do They Know?</a>
+        </div>
+      </header>
+      <section class="hero">
+        <div class="container">
+          <h1>Is your browser post-quantum ready?</h1>
+          <p>A browser is ready for hybrid post-quantum key exchange when it offers X25519MLKEM768 and the server it talks to accepts that group. This page explains that check. It does not invent a live result, because a web page cannot read the TLS handshake that already finished.</p>
+          <div class="privacy-badge">This explainer does not run a handshake test. Nothing is tracked or stored.</div>
+        </div>
+      </section>
+      <main class="main">
+        <div class="container">
+          <p>This explainer does not call an outside lookup. Opening the test pages linked below is a visit to those sites, and they see your IP address.</p>
+          <p>This page explains post-quantum TLS. It does not invent a live handshake result.</p>
+          <section class="faq">
+            <h2>Common questions</h2>
+          <details>
+            <summary><span>Can this website see whether my connection used X25519MLKEM768?</span></summary>
+            <p>No. The TLS handshake happens below the page. Browser JavaScript can see the HTTP protocol, such as HTTP/2, but not the negotiated key-exchange group. This site is a static app on Vercel, and Vercel’s documented request headers do not include the negotiated group name. A JA3 or JA4 hash is a fingerprint of the client hello, not the group the server selected.</p>
+          </details>
+          <details>
+            <summary><span>Which browsers offer hybrid post-quantum key exchange?</span></summary>
+            <p>Google’s Chrome team switched Chrome to ML-KEM in Chrome 131. Mozilla says Firefox has supported post-quantum TLS since October 2024, and desktop Firefox 132 enabled the hybrid by default. Apple says iOS 26, iPadOS 26, macOS Tahoe 26, and visionOS 26 advertise X25519MLKEM768 automatically. The server must also support it, or the connection falls back to a classical group.</p>
+          </details>
+          <details>
+            <summary><span>Where can I see the real negotiated key exchange?</span></summary>
+            <p>Use a tool that terminates or inspects TLS. Cloudflare’s post-quantum page and its /cdn-cgi/trace output include a kex line. Chrome’s Privacy and security panel shows connection details for an origin. Firefox’s Network Monitor Security tab includes a Key Exchange Group field. Those checks describe the connection to that host, not a guess from this page.</p>
+          </details>
+          </section>
+          <p><a href="/">Back to the full live check</a></p>
+        </div>
+      </main>
+    </div>
+    <noscript>
+      <div class="container" style="padding:1.5rem 1rem">
+        <p><strong>Enable JavaScript to run the live check.</strong> The explanation and questions on this page stay readable without it.</p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

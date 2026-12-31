@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <script>try{var t=localStorage.getItem('wdtk-theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light')}catch{}</script>
+    <title>Browser Fingerprint Test: See Your Device Nickname</title>
+    <meta name="description" content="Run a live browser fingerprint test: canvas, audio, graphics chip, fonts, and a reusable device nickname. This page does not score how unique you are." />
+    <link rel="canonical" href="https://whatdotheyknow.app/browser-fingerprint-test/" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://whatdotheyknow.app/browser-fingerprint-test/" />
+    <meta property="og:title" content="Browser Fingerprint Test: See Your Device Nickname" />
+    <meta property="og:description" content="Run a live browser fingerprint test: canvas, audio, graphics chip, fonts, and a reusable device nickname. This page does not score how unique you are." />
+    <meta property="og:image" content="https://whatdotheyknow.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Browser Fingerprint Test: See Your Device Nickname" />
+    <meta name="twitter:description" content="Run a live browser fingerprint test: canvas, audio, graphics chip, fonts, and a reusable device nickname. This page does not score how unique you are." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What is a browser fingerprint test?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It shows values a site can read without asking, such as a hidden drawing, a silent sound sample, the graphics chip name, fonts, screen, and timezone. Combined, those values can recognize the same browser later, even after cookies are deleted."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How unique am I?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "This page cannot answer that honestly. Uniqueness needs a large set of other browsers to compare against. EFF’s Cover Your Tracks does that comparison. We show your live values and say when a clue is readable."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does deleting cookies change my fingerprint?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Usually no. Cookies are files a site saved. A fingerprint is rebuilt from the device and browser. EFF describes fingerprinting as using traits that are harder to change and impossible to delete like a cookie."
+          }
+        }
+      ]
+    }
+    </script>
+    <style>
+      :root{--bg-p:#000;--bg-s:#111;--text-p:#fff;--text-s:#d4d4d4;--text-m:#a3a3a3;--border:rgba(255,255,255,.12);--accent:#818cf8;--ok:#4ade80}
+      [data-theme=light]{--bg-p:#fff;--bg-s:#f4f4f4;--text-p:#000;--text-s:#262626;--text-m:#525252;--border:rgba(0,0,0,.12);--accent:#4f46e5;--ok:#16a34a}
+      *{margin:0;padding:0;box-sizing:border-box}
+      body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-p);color:var(--text-p);line-height:1.6;min-height:100vh}
+      #root{min-height:100vh;display:flex;flex-direction:column}
+      .container{max-width:1200px;margin:0 auto;padding:0 1rem;width:100%}
+      .header{background:var(--bg-p);border-bottom:1px solid var(--border);padding:1rem 0}
+      .logo{display:flex;align-items:center;gap:.75rem;font-weight:700;font-size:1.25rem;color:var(--text-p);text-decoration:none}
+      .hero{text-align:center;padding:3rem 0 2rem}
+      .hero h1{font-size:clamp(1.75rem,5vw,2.75rem);font-weight:800;letter-spacing:-.03em;margin-bottom:1rem}
+      .hero p{color:var(--text-s);font-size:1.125rem;max-width:640px;margin:0 auto 1.5rem}
+      .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem}
+      .main{flex:1;padding:2rem 0}
+      .result-panel{max-width:760px;margin:0 auto 2rem;min-height:28rem;border:1px solid var(--border);border-radius:1rem;padding:1.25rem}
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <header class="header">
+        <div class="container">
+          <a href="/" class="logo">What Do They Know?</a>
+        </div>
+      </header>
+      <section class="hero">
+        <div class="container">
+          <h1>Browser fingerprint test</h1>
+          <p>A fingerprint is a nickname built from how this browser looks and behaves. This test builds that nickname on your device and lists the clues that feed it. It does not compare you with a crowd of other people.</p>
+          <div class="privacy-badge">These checks run in your browser. Nothing is tracked or stored.</div>
+        </div>
+      </section>
+      <main class="main">
+        <div class="container">
+          <p>FingerprintJS runs in your browser. The nickname is not sent to our servers. This page may save the last nickname in this browser so a return visit can be recognized; you can clear it here.</p>
+          <div class="result-panel"><h2>Live result</h2><p>Running the live check…</p></div>
+          <section class="faq">
+            <h2>Common questions</h2>
+          <details>
+            <summary><span>What is a browser fingerprint test?</span></summary>
+            <p>It shows values a site can read without asking, such as a hidden drawing, a silent sound sample, the graphics chip name, fonts, screen, and timezone. Combined, those values can recognize the same browser later, even after cookies are deleted.</p>
+          </details>
+          <details>
+            <summary><span>How unique am I?</span></summary>
+            <p>This page cannot answer that honestly. Uniqueness needs a large set of other browsers to compare against. EFF’s Cover Your Tracks does that comparison. We show your live values and say when a clue is readable.</p>
+          </details>
+          <details>
+            <summary><span>Does deleting cookies change my fingerprint?</span></summary>
+            <p>Usually no. Cookies are files a site saved. A fingerprint is rebuilt from the device and browser. EFF describes fingerprinting as using traits that are harder to change and impossible to delete like a cookie.</p>
+          </details>
+          </section>
+          <p><a href="/">Back to the full live check</a></p>
+        </div>
+      </main>
+    </div>
+    <noscript>
+      <div class="container" style="padding:1.5rem 1rem">
+        <p><strong>Enable JavaScript to run the live check.</strong> The explanation and questions on this page stay readable without it.</p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
