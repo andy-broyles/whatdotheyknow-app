@@ -541,6 +541,24 @@ function App() {
     setLiveMessage('Saved nickname cleared from this browser.');
   };
 
+  const cityValue = data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'a place this lookup could not name';
+  const deviceValue = data ? `${data.parsedUA.os}, with ${shortGpu(data.webgl).toLowerCase()}` : 'Checking…';
+  const clockValue = data?.locale.timezone ?? 'Checking…';
+  const recognizeValue = !data || data.fingerprint === 'Checking…'
+    ? 'Checking…'
+    : data.fingerprint !== 'Unable to generate'
+      ? 'can be recognized'
+      : 'hid the usual clues';
+  const cityDesktop = data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'Lookup blocked';
+  const deviceDesktop = data ? `${data.parsedUA.os} · ${shortGpu(data.webgl)}` : 'Checking…';
+  const recognizeDesktop = !data || data.fingerprint === 'Checking…'
+    ? 'Checking…'
+    : data.fingerprint !== 'Unable to generate'
+      ? 'Yes, from device clues'
+      : 'Not from these clues';
+  const scoreReady = Boolean(data && data.fingerprint !== 'Checking…');
+  const exposure = scoreReady && data ? computeExposure(data) : null;
+
   return (
     <>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -669,16 +687,17 @@ function App() {
           <p>You just opened a page. Here is what it can already see.</p>
           <div className="privacy-badge">{PRIVACY_PROMISE}</div>
           <div className="fact-grid" aria-live="polite">
-            <div className="fact"><span>Approximate city</span><strong><span className="fact-lead">You’re in </span>{data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'a place this lookup could not name'}</strong></div>
-            <div className="fact"><span>Device and graphics</span><strong><span className="fact-lead">You’re on </span>{data ? `${data.parsedUA.os}, with ${shortGpu(data.webgl).toLowerCase()}` : 'Checking…'}</strong></div>
-            <div className="fact"><span>Timezone</span><strong><span className="fact-lead">Your clock says </span>{data?.locale.timezone ?? 'Checking…'}</strong></div>
-            <div className="fact"><span>Can this browser be recognized?</span><strong><span className="fact-lead">This browser </span>{!data || data.fingerprint === 'Checking…' ? 'Checking…' : data.fingerprint !== 'Unable to generate' ? 'can be recognized' : 'hid the usual clues'}</strong></div>
+            <div className={`fact${cityValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Approximate city</span><strong><span className="fact-lead">You’re in</span><span className="fact-desktop">{cityDesktop}</span><span className="fact-value">{cityValue}</span></strong></div>
+            <div className={`fact${deviceValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Device and graphics</span><strong><span className="fact-lead">You’re on</span><span className="fact-desktop">{deviceDesktop}</span><span className="fact-value">{deviceValue}</span></strong></div>
+            <div className={`fact${clockValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Timezone</span><strong><span className="fact-lead">Your clock says</span><span className="fact-desktop">{clockValue}</span><span className="fact-value">{clockValue}</span></strong></div>
+            <div className={`fact${recognizeValue !== 'Checking…' ? ' is-ready' : ''}`}><span>Can this browser be recognized?</span><strong><span className="fact-lead">This browser</span><span className="fact-desktop">{recognizeDesktop}</span><span className="fact-value">{recognizeValue}</span></strong></div>
           </div>
-          <p className="hero-score" aria-live="polite">
-            {data && data.fingerprint !== 'Checking…' ? (() => {
-              const exp = computeExposure(data);
-              return <><strong>{exp.exposedCount}/{exp.signals.length}</strong><span>{exp.exposedCount} of {exp.signals.length} tracking checks worked</span></>;
-            })() : <><strong>–/–</strong><span>Checking tracking checks…</span></>}
+          <p className={`hero-score${exposure ? ` is-ready level-${exposure.level}` : ''}`} aria-live="polite">
+            {exposure ? (
+              <><strong>{exposure.exposedCount}/{exposure.signals.length}</strong><span>{exposure.exposedCount} of {exposure.signals.length} tracking checks worked</span></>
+            ) : (
+              <><strong>–/–</strong><span>Checking tracking checks…</span></>
+            )}
           </p>
         </div>
       </section>

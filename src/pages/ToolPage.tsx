@@ -170,8 +170,8 @@ function ResultPanel({
       <h2>Live result</h2>
       <p className="result-summary">{summary}</p>
       <dl className="result-rows">
-        {rows.map((row) => (
-          <div className="result-row" key={row.label}>
+        {rows.map((row, index) => (
+          <div className={`result-row${index === 0 ? ' result-lead' : ''}${row.value !== 'Checking…' ? ' is-ready' : ''}`} key={row.label}>
             <dt>{row.label}</dt>
             <dd>{row.value}</dd>
           </div>

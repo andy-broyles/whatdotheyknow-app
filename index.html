@@ -163,15 +163,23 @@
       .fact>span{display:block;color:var(--text-m);font-size:.75rem}
       .fact strong{display:block;margin-top:.2rem}
       .fact-lead,.hero-score{display:none}
+      .fact-desktop{color:inherit;font-size:inherit}
+      .fact-value{display:none}
       @media (max-width:720px){
-        .hero{padding:.85rem 0 .4rem;text-align:left}
-        .privacy-badge{display:block;margin:0 0 .7rem;padding:0;border:0;border-radius:0;background:none;color:var(--text-s);font-size:.78rem}
-        .fact-grid{display:flex;flex-direction:column;gap:.15rem;margin:0;min-height:11.5rem}
-        .fact{min-height:2.7rem;padding:.15rem 0;border:0}
+        .hero{padding:.7rem 0 .55rem;text-align:left;background:var(--bg-p)}
+        .hero h1{font-size:1.7rem;line-height:1.02;letter-spacing:-.045em;margin-bottom:.3rem}
+        .hero p{margin:0 0 .35rem;font-size:1rem}
+        .privacy-badge{display:block;margin:0 0 .65rem;padding:0;border:0;border-radius:0;background:none;color:var(--text-s);font-size:.78rem;line-height:1.35}
+        .fact-grid{display:flex;flex-direction:column;gap:0;margin:0;min-height:14.4rem}
+        .fact{min-height:3.6rem;padding:.28rem 0 .32rem;border:0;border-bottom:1px solid var(--border)}
         .fact>span{display:none}
-        .fact strong{margin:0;font-size:1.35rem;line-height:1.15}
-        .fact-lead{display:inline;color:var(--text-s)}
-        .hero-score{display:flex;align-items:baseline;gap:.65rem;min-height:2.6rem;margin:.55rem 0 0;padding-top:.45rem;border-top:2px solid var(--text-p)}
+        .fact strong{display:block;margin:0}
+        .fact-lead{display:block;color:var(--text-s);font-size:.78rem;font-weight:650;letter-spacing:.04em;text-transform:uppercase}
+        .fact-desktop{display:none}
+        .fact-value{display:block;color:var(--accent);font-size:1.55rem;line-height:1.12;letter-spacing:-.035em;font-weight:750}
+        .hero-score{display:flex;align-items:baseline;gap:.7rem;min-height:2.8rem;margin:.7rem 0 0;padding-top:.55rem;border-top:2px solid var(--text-p)}
+        .hero-score strong{font-size:2rem;letter-spacing:-.04em;line-height:1}
+        .hero-score span{color:var(--text-s);font-size:.92rem}
       }
     </style>
   </head>
@@ -189,10 +197,10 @@
           <p>You just opened a page. Here is what it can already see.</p>
           <div class="privacy-badge">Your report stays on this device. We save only your theme and a demo fingerprint here, and a few checks use outside services.</div>
           <div class="fact-grid">
-            <div class="fact"><span>Approximate city</span><strong><span class="fact-lead">You’re in </span>Checking…</strong></div>
-            <div class="fact"><span>Device and graphics</span><strong><span class="fact-lead">You’re on </span>Checking…</strong></div>
-            <div class="fact"><span>Timezone</span><strong><span class="fact-lead">Your clock says </span>Checking…</strong></div>
-            <div class="fact"><span>Can this browser be recognized?</span><strong><span class="fact-lead">This browser </span>Checking…</strong></div>
+            <div class="fact"><span>Approximate city</span><strong><span class="fact-lead">You’re in</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+            <div class="fact"><span>Device and graphics</span><strong><span class="fact-lead">You’re on</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+            <div class="fact"><span>Timezone</span><strong><span class="fact-lead">Your clock says</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
+            <div class="fact"><span>Can this browser be recognized?</span><strong><span class="fact-lead">This browser</span><span class="fact-desktop">Checking…</span><span class="fact-value">Checking…</span></strong></div>
           </div>
           <p class="hero-score"><strong>–/–</strong><span>Checking tracking checks…</span></p>
         </div>
