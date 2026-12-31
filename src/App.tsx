@@ -669,11 +669,17 @@ function App() {
           <p>You just opened a page. Here is what it can already see.</p>
           <div className="privacy-badge">{PRIVACY_PROMISE}</div>
           <div className="fact-grid" aria-live="polite">
-            <div className="fact"><span>Approximate city</span><strong>{data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'Lookup blocked'}</strong></div>
-            <div className="fact"><span>Device and graphics</span><strong>{data ? `${data.parsedUA.os} · ${shortGpu(data.webgl)}` : 'Checking…'}</strong></div>
-            <div className="fact"><span>Timezone</span><strong>{data?.locale.timezone ?? 'Checking…'}</strong></div>
-            <div className="fact"><span>Can this browser be recognized?</span><strong>{!data || data.fingerprint === 'Checking…' ? 'Checking…' : data.fingerprint !== 'Unable to generate' ? 'Yes, from device clues' : 'Not from these clues'}</strong></div>
+            <div className="fact"><span>Approximate city</span><strong><span className="fact-lead">You’re in </span>{data?.ipInfo ? `${data.ipInfo.city}, ${data.ipInfo.country}` : loading ? 'Checking…' : 'a place this lookup could not name'}</strong></div>
+            <div className="fact"><span>Device and graphics</span><strong><span className="fact-lead">You’re on </span>{data ? `${data.parsedUA.os}, with ${shortGpu(data.webgl).toLowerCase()}` : 'Checking…'}</strong></div>
+            <div className="fact"><span>Timezone</span><strong><span className="fact-lead">Your clock says </span>{data?.locale.timezone ?? 'Checking…'}</strong></div>
+            <div className="fact"><span>Can this browser be recognized?</span><strong><span className="fact-lead">This browser </span>{!data || data.fingerprint === 'Checking…' ? 'Checking…' : data.fingerprint !== 'Unable to generate' ? 'can be recognized' : 'hid the usual clues'}</strong></div>
           </div>
+          <p className="hero-score" aria-live="polite">
+            {data && data.fingerprint !== 'Checking…' ? (() => {
+              const exp = computeExposure(data);
+              return <><strong>{exp.exposedCount}/{exp.signals.length}</strong><span>{exp.exposedCount} of {exp.signals.length} tracking checks worked</span></>;
+            })() : <><strong>–/–</strong><span>Checking tracking checks…</span></>}
+          </p>
         </div>
       </section>
 

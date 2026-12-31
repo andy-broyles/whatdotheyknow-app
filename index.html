@@ -158,6 +158,21 @@
       .spinner{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite}
       @keyframes spin{to{transform:rotate(360deg)}}
       @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+      .fact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.9rem;min-height:9.5rem}
+      .fact{min-height:4.4rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.75rem}
+      .fact>span{display:block;color:var(--text-m);font-size:.75rem}
+      .fact strong{display:block;margin-top:.2rem}
+      .fact-lead,.hero-score{display:none}
+      @media (max-width:720px){
+        .hero{padding:.85rem 0 .4rem;text-align:left}
+        .privacy-badge{display:block;margin:0 0 .7rem;padding:0;border:0;border-radius:0;background:none;color:var(--text-s);font-size:.78rem}
+        .fact-grid{display:flex;flex-direction:column;gap:.15rem;margin:0;min-height:11.5rem}
+        .fact{min-height:2.7rem;padding:.15rem 0;border:0}
+        .fact>span{display:none}
+        .fact strong{margin:0;font-size:1.35rem;line-height:1.15}
+        .fact-lead{display:inline;color:var(--text-s)}
+        .hero-score{display:flex;align-items:baseline;gap:.65rem;min-height:2.6rem;margin:.55rem 0 0;padding-top:.45rem;border-top:2px solid var(--text-p)}
+      }
     </style>
   </head>
   <body>
@@ -173,12 +188,13 @@
           <h1>What does the internet know about me?</h1>
           <p>You just opened a page. Here is what it can already see.</p>
           <div class="privacy-badge">Your report stays on this device. We save only your theme and a demo fingerprint here, and a few checks use outside services.</div>
-          <div class="fact-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.9rem;min-height:9.5rem">
-            <div class="fact" style="min-height:4.4rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.75rem"><span>Approximate city</span><strong>Checking…</strong></div>
-            <div class="fact" style="min-height:4.4rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.75rem"><span>Device and graphics</span><strong>Checking…</strong></div>
-            <div class="fact" style="min-height:4.4rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.75rem"><span>Timezone</span><strong>Checking…</strong></div>
-            <div class="fact" style="min-height:4.4rem;padding:.7rem .8rem;border:1px solid var(--border);border-radius:.75rem"><span>Can this browser be recognized?</span><strong>Checking…</strong></div>
+          <div class="fact-grid">
+            <div class="fact"><span>Approximate city</span><strong><span class="fact-lead">You’re in </span>Checking…</strong></div>
+            <div class="fact"><span>Device and graphics</span><strong><span class="fact-lead">You’re on </span>Checking…</strong></div>
+            <div class="fact"><span>Timezone</span><strong><span class="fact-lead">Your clock says </span>Checking…</strong></div>
+            <div class="fact"><span>Can this browser be recognized?</span><strong><span class="fact-lead">This browser </span>Checking…</strong></div>
           </div>
+          <p class="hero-score"><strong>–/–</strong><span>Checking tracking checks…</span></p>
         </div>
       </section>
       <main class="main">
