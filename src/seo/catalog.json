@@ -1,0 +1,197 @@
+{
+  "siteUrl": "https://whatdotheyknow.app",
+  "pages": [
+    {
+      "slug": "browser",
+      "path": "/what-does-my-browser-know-about-me/",
+      "query": "what does my browser know about me",
+      "title": "What Does My Browser Know About Me? Live Check",
+      "description": "See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored.",
+      "h1": "What does my browser know about me?",
+      "lead": "Your browser shares device and setting details with every site you open, usually without a prompt. This page reads those same clues on your device and shows them here.",
+      "outside": "This check stays in your browser. It does not look up your IP address.",
+      "faqs": [
+        {
+          "q": "What does my browser know about me?",
+          "a": "Your browser knows the screen size, language, timezone, a sample of installed fonts, processor count, and often a rough memory size. Chrome can also share extra details such as the exact operating-system version. It does not know your name or files unless you type them or pick a file to upload."
+        },
+        {
+          "q": "Does my browser know my location?",
+          "a": "Not as a street address from the browser alone. Sites can ask for precise location, and this page never asks. Separately, every site sees your IP address, which usually maps to a city or region. Use the IP check for that."
+        },
+        {
+          "q": "Can I hide these browser details?",
+          "a": "Some browsers reduce them. Safari says it presents a simplified system configuration. Tor Browser reports standard values for many of these clues. Changing one value to look like a different browser can make you stand out more, not less."
+        }
+      ]
+    },
+    {
+      "slug": "fingerprint",
+      "path": "/browser-fingerprint-test/",
+      "query": "browser fingerprint test",
+      "title": "Browser Fingerprint Test: See Your Device Nickname",
+      "description": "Run a live browser fingerprint test: canvas, audio, graphics chip, fonts, and a reusable device nickname. This page does not score how unique you are.",
+      "h1": "Browser fingerprint test",
+      "lead": "A fingerprint is a nickname built from how this browser looks and behaves. This test builds that nickname on your device and lists the clues that feed it. It does not compare you with a crowd of other people.",
+      "outside": "FingerprintJS runs in your browser. The nickname is not sent to our servers. This page may save the last nickname in this browser so a return visit can be recognized; you can clear it here.",
+      "faqs": [
+        {
+          "q": "What is a browser fingerprint test?",
+          "a": "It shows values a site can read without asking, such as a hidden drawing, a silent sound sample, the graphics chip name, fonts, screen, and timezone. Combined, those values can recognize the same browser later, even after cookies are deleted."
+        },
+        {
+          "q": "How unique am I?",
+          "a": "This page cannot answer that honestly. Uniqueness needs a large set of other browsers to compare against. EFF’s Cover Your Tracks does that comparison. We show your live values and say when a clue is readable."
+        },
+        {
+          "q": "Does deleting cookies change my fingerprint?",
+          "a": "Usually no. Cookies are files a site saved. A fingerprint is rebuilt from the device and browser. EFF describes fingerprinting as using traits that are harder to change and impossible to delete like a cookie."
+        }
+      ]
+    },
+    {
+      "slug": "ip",
+      "path": "/what-is-my-ip/",
+      "query": "what is my IP",
+      "title": "What Is My IP Address? Location, Provider, IPv4 and IPv6",
+      "description": "See your public IPv4 and IPv6 addresses, rough city, and internet provider. Live lookup. The location services we call can see your IP, same as any website.",
+      "h1": "What is my IP address?",
+      "lead": "Every website you open can see the public internet address this device is using. This page asks lookup services for that address, the rough place it maps to, and the provider name.",
+      "outside": "This check calls ipapi.co, then freeipapi.com or ipwho.is if needed, plus api.ipify.org and api6.ipify.org to see IPv4 and IPv6. Those companies see your IP address. They do not receive a report from this site.",
+      "faqs": [
+        {
+          "q": "What is my IP address?",
+          "a": "It is the public return address your internet connection uses. Sites need it to send the page back to you. You can have an older IPv4 address, a newer IPv6 address, or both."
+        },
+        {
+          "q": "What does my IP reveal?",
+          "a": "Usually the internet provider and a rough city or region, not a street address. FTC staff have noted that an IP address can be used to infer location and to link devices that share the same public address. A VPN changes the address sites see."
+        },
+        {
+          "q": "Why do IPv4 and IPv6 both matter?",
+          "a": "Some networks give you both. A VPN that only covers IPv4 can leave the IPv6 address visible. Check both lines on this page."
+        }
+      ]
+    },
+    {
+      "slug": "tracking",
+      "path": "/am-i-being-tracked/",
+      "query": "am I being tracked",
+      "title": "Am I Being Tracked? Cookies, GPC, and Tracker Checks",
+      "description": "Live check of cookies, ad blocking, Do Not Track, and Global Privacy Control. Third-party cookies cannot be tested honestly from this one site.",
+      "h1": "Am I being tracked?",
+      "lead": "This page checks signals this browser will show a site: cookies, a simple ad-block test, Do Not Track, and Global Privacy Control. It cannot see every tracker on the rest of the web.",
+      "outside": "The ad-block check first hides a dummy ad slot on this page. If that is not blocked, it sends a HEAD request to pagead2.googlesyndication.com. Google then sees your IP address, as it would for any request to that host.",
+      "faqs": [
+        {
+          "q": "Am I being tracked right now?",
+          "a": "Any site you open can see technical clues and can try to recognize you again. This page shows whether cookies work here, whether an ad blocker looks active, and whether this browser sends Global Privacy Control. It cannot list every company watching other sites."
+        },
+        {
+          "q": "Can this page test third-party cookies?",
+          "a": "No. A real third-party cookie test needs another site embedded in this page. We do not add that extra third-party call. Chrome lets you allow or block third-party cookies in settings. Firefox says cross-site tracking cookies are disabled by default. Safari’s Prevent cross-site tracking setting limits third-party cookies and data."
+        },
+        {
+          "q": "What is the difference between Do Not Track and Global Privacy Control?",
+          "a": "Do Not Track is deprecated. Firefox removed the setting in version 135. Global Privacy Control is a don’t-sell-or-share signal. California’s CCPA requires covered businesses to treat a user-enabled global privacy control as an opt-out of sale or sharing. GPC is a request, not a blocker."
+        }
+      ]
+    },
+    {
+      "slug": "google",
+      "path": "/what-does-google-know-about-me/",
+      "query": "what does Google know about me",
+      "title": "What Does Google Know About Me? Visit Clues and Account Links",
+      "description": "See what Google can read from a visit, the same clues any site can see, plus official links to My Activity, ad settings, and Takeout. This page cannot open your Google account.",
+      "h1": "What does Google know about me?",
+      "lead": "If you open a Google page, Google can see the same visit clues any website can see. Your Google Account can also store searches and activity, but only Google can show that, after you sign in on Google’s own pages.",
+      "outside": "The live visit check stays in your browser. It does not sign in to Google and does not call Google account APIs. Opening the Google links below takes you to Google, which then sees that visit.",
+      "faqs": [
+        {
+          "q": "What does Google know about me from one visit?",
+          "a": "Like other sites, Google can see your IP address and the browser details on this page: screen, language, timezone, and similar clues. This site cannot see your Gmail, searches, or YouTube history."
+        },
+        {
+          "q": "Where can I see what Google saved in my account?",
+          "a": "Google’s My Activity page shows activity saved to your account when you are signed in. My Ad Center and Google’s ad settings pages control ad personalization. Google Takeout lets you download a copy of your data."
+        },
+        {
+          "q": "Can this site delete my Google history?",
+          "a": "No. Only you, signed in on Google’s pages, can review or delete that activity. This page does not connect to your Google Account."
+        }
+      ]
+    },
+    {
+      "slug": "webrtc",
+      "path": "/webrtc-leak-test/",
+      "query": "WebRTC leak test",
+      "title": "WebRTC Leak Test: Check If a Different IP Is Exposed",
+      "description": "Live WebRTC leak test. Compares video-call addresses with the IP this page already sees. Uses Google’s public STUN server. No camera or microphone prompt.",
+      "h1": "WebRTC leak test",
+      "lead": "WebRTC is the browser feature used for video calls. While setting up a connection, the browser can learn public IP addresses. This test lists those addresses and compares them with the address this page already sees.",
+      "outside": "This check contacts Google’s public STUN server at stun.l.google.com so the browser can discover addresses. It also looks up your HTTP IP with the same location services as the IP page. No camera or microphone permission is requested.",
+      "faqs": [
+        {
+          "q": "What does a WebRTC leak test check?",
+          "a": "It starts a short connection setup and reads the addresses the browser gathers. A public address that differs from the IP used to load this page can mean a VPN or proxy did not carry that video-call traffic."
+        },
+        {
+          "q": "Is a .local name a leak?",
+          "a": "No. Modern browsers often replace a home-network address with a random name ending in .local. That hides the local address. Shared-provider addresses in 100.64.0.0/10 are also not a public leak."
+        },
+        {
+          "q": "Does a matching IP mean my VPN is perfect?",
+          "a": "It means this run saw the same public address over WebRTC and over the normal page load. It does not test DNS, other apps, or every VPN setting."
+        }
+      ]
+    },
+    {
+      "slug": "vpn",
+      "path": "/vpn-check/",
+      "query": "VPN check",
+      "title": "VPN Check: Does My IP Look Like a VPN?",
+      "description": "See whether a lookup service flags your IP as a VPN or proxy, whether IPv6 is visible, and whether WebRTC shows a different public address. Not a guarantee.",
+      "h1": "Does my IP look like a VPN?",
+      "lead": "This check shows the public address sites see, whether a lookup service reports VPN or proxy, and whether video-call setup reveals a different public IP. A missing flag is not proof that a VPN is off, and a flag is not proof that it is on.",
+      "outside": "The IP lookup calls ipapi.co, freeipapi.com, or ipwho.is, plus ipify.org for IPv4 and IPv6. The WebRTC part contacts Google’s STUN server. Those services see your IP address.",
+      "faqs": [
+        {
+          "q": "How can a site tell I am using a VPN?",
+          "a": "Lookup databases often label addresses that belong to hosting companies or known VPN providers. This page only reports VPN or proxy when the lookup service actually says so. A datacenter address alone is not treated as a VPN."
+        },
+        {
+          "q": "What should I check if I use a VPN?",
+          "a": "Confirm the IP city and provider match the VPN, check that IPv6 is covered or absent, and run the WebRTC comparison. Also notice if your browser timezone still shows your home region while the IP shows another country."
+        },
+        {
+          "q": "Does a VPN hide my browser fingerprint?",
+          "a": "No. A VPN changes the IP address. Screen, fonts, graphics, and other browser clues stay the same unless the browser itself reduces them."
+        }
+      ]
+    },
+    {
+      "slug": "pq",
+      "path": "/post-quantum-browser-check/",
+      "query": "is your browser post-quantum ready",
+      "title": "Is Your Browser Post-Quantum Ready? TLS Key Exchange Explained",
+      "description": "Learn what X25519MLKEM768 means and which browsers offer it. This page cannot read the TLS handshake, so it links official docs and real test pages instead of guessing.",
+      "h1": "Is your browser post-quantum ready?",
+      "lead": "A browser is ready for hybrid post-quantum key exchange when it offers X25519MLKEM768 and the server it talks to accepts that group. This page explains that check. It does not invent a live result, because a web page cannot read the TLS handshake that already finished.",
+      "outside": "This explainer does not call an outside lookup. Opening the test pages linked below is a visit to those sites, and they see your IP address.",
+      "faqs": [
+        {
+          "q": "Can this website see whether my connection used X25519MLKEM768?",
+          "a": "No. The TLS handshake happens below the page. Browser JavaScript can see the HTTP protocol, such as HTTP/2, but not the negotiated key-exchange group. This site is a static app on Vercel, and Vercel’s documented request headers do not include the negotiated group name. A JA3 or JA4 hash is a fingerprint of the client hello, not the group the server selected."
+        },
+        {
+          "q": "Which browsers offer hybrid post-quantum key exchange?",
+          "a": "Google’s Chrome team switched Chrome to ML-KEM in Chrome 131. Mozilla says Firefox has supported post-quantum TLS since October 2024, and desktop Firefox 132 enabled the hybrid by default. Apple says iOS 26, iPadOS 26, macOS Tahoe 26, and visionOS 26 advertise X25519MLKEM768 automatically. The server must also support it, or the connection falls back to a classical group."
+        },
+        {
+          "q": "Where can I see the real negotiated key exchange?",
+          "a": "Use a tool that terminates or inspects TLS. Cloudflare’s post-quantum page and its /cdn-cgi/trace output include a kex line. Chrome’s Privacy and security panel shows connection details for an origin. Firefox’s Network Monitor Security tab includes a Key Exchange Group field. Those checks describe the connection to that host, not a guess from this page."
+        }
+      ]
+    }
+  ]
+}

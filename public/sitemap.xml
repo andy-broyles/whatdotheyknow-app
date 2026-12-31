@@ -2,6 +2,38 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://whatdotheyknow.app/</loc>
-    <lastmod>2026-12-01</lastmod>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/what-does-my-browser-know-about-me/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/browser-fingerprint-test/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/what-is-my-ip/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/am-i-being-tracked/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/what-does-google-know-about-me/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/webrtc-leak-test/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/vpn-check/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>https://whatdotheyknow.app/post-quantum-browser-check/</loc>
+    <lastmod>2026-12-31</lastmod>
   </url>
 </urlset>

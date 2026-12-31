@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#000000" />
+    <script>try{var t=localStorage.getItem('wdtk-theme');if(t==='light'||(!t&&matchMedia('(prefers-color-scheme: light)').matches))document.documentElement.setAttribute('data-theme','light')}catch{}</script>
+    <title>What Does My Browser Know About Me? Live Check</title>
+    <meta name="description" content="See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored." />
+    <link rel="canonical" href="https://whatdotheyknow.app/what-does-my-browser-know-about-me/" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://whatdotheyknow.app/what-does-my-browser-know-about-me/" />
+    <meta property="og:title" content="What Does My Browser Know About Me? Live Check" />
+    <meta property="og:description" content="See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored." />
+    <meta property="og:image" content="https://whatdotheyknow.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="What Does My Browser Know About Me? Live Check" />
+    <meta name="twitter:description" content="See what your browser tells every website: screen, language, fonts, hardware, cookies, and Chrome details. Live check in your browser. Nothing stored." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "What does my browser know about me?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Your browser knows the screen size, language, timezone, a sample of installed fonts, processor count, and often a rough memory size. Chrome can also share extra details such as the exact operating-system version. It does not know your name or files unless you type them or pick a file to upload."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does my browser know my location?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not as a street address from the browser alone. Sites can ask for precise location, and this page never asks. Separately, every site sees your IP address, which usually maps to a city or region. Use the IP check for that."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I hide these browser details?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Some browsers reduce them. Safari says it presents a simplified system configuration. Tor Browser reports standard values for many of these clues. Changing one value to look like a different browser can make you stand out more, not less."
+          }
+        }
+      ]
+    }
+    </script>
+    <style>
+      :root{--bg-p:#000;--bg-s:#111;--text-p:#fff;--text-s:#d4d4d4;--text-m:#a3a3a3;--border:rgba(255,255,255,.12);--accent:#818cf8;--ok:#4ade80}
+      [data-theme=light]{--bg-p:#fff;--bg-s:#f4f4f4;--text-p:#000;--text-s:#262626;--text-m:#525252;--border:rgba(0,0,0,.12);--accent:#4f46e5;--ok:#16a34a}
+      *{margin:0;padding:0;box-sizing:border-box}
+      body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg-p);color:var(--text-p);line-height:1.6;min-height:100vh}
+      #root{min-height:100vh;display:flex;flex-direction:column}
+      .container{max-width:1200px;margin:0 auto;padding:0 1rem;width:100%}
+      .header{background:var(--bg-p);border-bottom:1px solid var(--border);padding:1rem 0}
+      .logo{display:flex;align-items:center;gap:.75rem;font-weight:700;font-size:1.25rem;color:var(--text-p);text-decoration:none}
+      .hero{text-align:center;padding:3rem 0 2rem}
+      .hero h1{font-size:clamp(1.75rem,5vw,2.75rem);font-weight:800;letter-spacing:-.03em;margin-bottom:1rem}
+      .hero p{color:var(--text-s);font-size:1.125rem;max-width:640px;margin:0 auto 1.5rem}
+      .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem}
+      .main{flex:1;padding:2rem 0}
+      .result-panel{max-width:760px;margin:0 auto 2rem;min-height:28rem;border:1px solid var(--border);border-radius:1rem;padding:1.25rem}
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <header class="header">
+        <div class="container">
+          <a href="/" class="logo">What Do They Know?</a>
+        </div>
+      </header>
+      <section class="hero">
+        <div class="container">
+          <h1>What does my browser know about me?</h1>
+          <p>Your browser shares device and setting details with every site you open, usually without a prompt. This page reads those same clues on your device and shows them here.</p>
+          <div class="privacy-badge">These checks run in your browser. Nothing is tracked or stored.</div>
+        </div>
+      </section>
+      <main class="main">
+        <div class="container">
+          <p>This check stays in your browser. It does not look up your IP address.</p>
+          <div class="result-panel"><h2>Live result</h2><p>Running the live check…</p></div>
+          <section class="faq">
+            <h2>Common questions</h2>
+          <details>
+            <summary><span>What does my browser know about me?</span></summary>
+            <p>Your browser knows the screen size, language, timezone, a sample of installed fonts, processor count, and often a rough memory size. Chrome can also share extra details such as the exact operating-system version. It does not know your name or files unless you type them or pick a file to upload.</p>
+          </details>
+          <details>
+            <summary><span>Does my browser know my location?</span></summary>
+            <p>Not as a street address from the browser alone. Sites can ask for precise location, and this page never asks. Separately, every site sees your IP address, which usually maps to a city or region. Use the IP check for that.</p>
+          </details>
+          <details>
+            <summary><span>Can I hide these browser details?</span></summary>
+            <p>Some browsers reduce them. Safari says it presents a simplified system configuration. Tor Browser reports standard values for many of these clues. Changing one value to look like a different browser can make you stand out more, not less.</p>
+          </details>
+          </section>
+          <p><a href="/">Back to the full live check</a></p>
+        </div>
+      </main>
+    </div>
+    <noscript>
+      <div class="container" style="padding:1.5rem 1rem">
+        <p><strong>Enable JavaScript to run the live check.</strong> The explanation and questions on this page stay readable without it.</p>
+      </div>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

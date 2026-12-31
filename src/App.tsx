@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { SignalsGrid } from './components/SignalsGrid';
+import { RelatedChecks } from './components/SiteChrome';
 import {
   type PrivacyData,
   getIPInfo,
@@ -686,6 +687,8 @@ function App() {
               Cover Your Tracks</a>. The research that started this field is the EFF’s 2010 Panopticlick paper.
             </p>
           </section>
+
+          <RelatedChecks currentPath="/" />
 
           <section className="faq" aria-labelledby="faq-heading">
             <h2 id="faq-heading">Common questions</h2>
