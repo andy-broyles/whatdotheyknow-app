@@ -153,7 +153,7 @@
       "description": "See whether a lookup service flags your IP as a VPN or proxy, whether IPv6 is visible, and whether WebRTC shows a different public address. Not a guarantee.",
       "h1": "Does my IP look like a VPN?",
       "lead": "This check shows the public address sites see, whether a lookup service reports VPN or proxy, and whether video-call setup reveals a different public IP. A missing flag is not proof that a VPN is off, and a flag is not proof that it is on.",
-      "outside": "The IP lookup calls freeipapi.com or ipwho.is, plus ipify.org for IPv4 and IPv6. The WebRTC part contacts Google’s STUN server. Those services see your IP address.",
+      "outside": "The IP lookup calls freeipapi.com or ipwho.is, plus ipify.org for IPv4 and IPv6. The WebRTC part contacts Google’s STUN server. Those services see your IP address. The Surfshark link is optional. Opening it is a visit to Surfshark, an outside site.",
       "faqs": [
         {
           "q": "How can a site tell I am using a VPN?",

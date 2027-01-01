@@ -65,6 +65,8 @@
       .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem}
       .main{flex:1;padding:2rem 0}
       .result-panel{max-width:760px;margin:0 auto 2rem;min-height:28rem;border:1px solid var(--border);border-radius:1rem;padding:1.25rem}
+      .vpn-note{margin:.75rem 0 0;min-height:4.4rem;color:var(--text-s);font-size:.875rem;line-height:1.45}
+      .vpn-note a{color:var(--accent)}
       @media (max-width:720px){
         .header{padding:.55rem 0}
         .hero{text-align:left;padding:.7rem 0 .25rem}
@@ -95,6 +97,7 @@
       <main class="main">
         <div class="container">
           <div class="result-panel"><h2>Live result</h2><p>Running the live check…</p><p class="result-lead">Checking…</p></div>
+          
           <p>This check calls freeipapi.com, then ipwho.is if needed, plus api.ipify.org and api6.ipify.org to see IPv4 and IPv6. Those companies see your IP address. They do not receive a report from this site.</p>
           <section class="faq">
             <h2>Common questions</h2>

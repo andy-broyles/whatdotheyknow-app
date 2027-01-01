@@ -40,6 +40,7 @@ export function SignalCard({
   tip,
   loading = false,
   loadingLabel = 'Loading...',
+  footer,
   children,
 }: {
   id?: string;
@@ -52,6 +53,7 @@ export function SignalCard({
   tip: ReactNode;
   loading?: boolean;
   loadingLabel?: string;
+  footer?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -68,6 +70,7 @@ export function SignalCard({
           <div className="loading"><div className="spinner"></div> {loadingLabel}</div>
         ) : children}
       </div>
+      {footer}
       <details className="card-more">
         <summary>Details</summary>
         <p className="card-explanation">{explanation}</p>
