@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { SignalCard } from './SignalCard';
+import { VpnNote } from './VpnNote';
 import {
   classifyWebRTC,
   type PrivacyData,
@@ -46,6 +47,7 @@ export function SignalsGrid({
         explanation="Your internet address (IP) is like a return address for every site you visit. It usually shows your city and who provides your internet. You can have two kinds at once: IPv4 and IPv6. Sites may see either. Some VPNs only hide IPv4, so the IPv6 line is the one to check. Sites can often tell a VPN or proxy from a home connection. A datacenter address is not the same as a VPN, so we only flag VPN or proxy when the lookup service actually reports that."
         tip={<>A reputable VPN or the Tor Browser changes the address sites see — if you use a VPN, confirm it covers IPv6, or turn IPv6 off. Check the “VPN/proxy visible” row: sites can usually tell you’re on a VPN even though they can’t see through it.</>}
         loading={loading}
+        footer={<VpnNote />}
       >
         {data?.ipInfo ? (
           <>

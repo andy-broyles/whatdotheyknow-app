@@ -528,3 +528,26 @@ describe('Security headers & CSP parity', () => {
     }
   });
 });
+
+describe('VPN affiliate note', () => {
+  it('uses one placeholder Surfshark URL and marks the link as sponsored', () => {
+    const affiliateSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/affiliate.ts'), 'utf8');
+    assert.match(affiliateSrc, /export const AFFILIATE_VPN_URL = 'https:\/\/surfshark\.com\/';/);
+    assert.equal(affiliateSrc.includes('?'), false);
+    assert.match(affiliateSrc, /TODO: replace this placeholder/);
+
+    const noteSrc = fs.readFileSync(path.join(ROOT_DIR, 'src/components/VpnNote.tsx'), 'utf8');
+    assert.match(noteSrc, /rel="sponsored noopener"/);
+    assert.match(noteSrc, /Affiliate link: we may earn a commission, at no extra cost to you/);
+
+    const vpnHtml = fs.readFileSync(path.join(ROOT_DIR, 'vpn-check/index.html'), 'utf8');
+    assert.match(vpnHtml, /rel="sponsored noopener"/);
+    assert.match(vpnHtml, /https:\/\/surfshark\.com\//);
+    assert.equal(vpnHtml.includes('surfshark.com/?'), false);
+
+    for (const page of ['what-is-my-ip', 'browser-fingerprint-test', 'am-i-being-tracked']) {
+      const html = fs.readFileSync(path.join(ROOT_DIR, page, 'index.html'), 'utf8');
+      assert.equal(html.includes('surfshark.com'), false, `${page} should not repeat the affiliate link`);
+    }
+  });
+});

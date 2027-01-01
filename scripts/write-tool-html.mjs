@@ -78,6 +78,8 @@ for (const page of catalog.pages) {
       .privacy-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem 1rem;border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);border-radius:2rem;color:var(--ok);font-size:.875rem}
       .main{flex:1;padding:2rem 0}
       .result-panel{max-width:760px;margin:0 auto 2rem;min-height:28rem;border:1px solid var(--border);border-radius:1rem;padding:1.25rem}
+      .vpn-note{margin:.75rem 0 0;min-height:4.4rem;color:var(--text-s);font-size:.875rem;line-height:1.45}
+      .vpn-note a{color:var(--accent)}
       @media (max-width:720px){
         .header{padding:.55rem 0}
         .hero{text-align:left;padding:.7rem 0 .25rem}
@@ -111,6 +113,11 @@ for (const page of catalog.pages) {
             page.slug === 'pq'
               ? '<section class="explainer pq-explainer"><h2>In plain language</h2><p>When your browser opens a secure page, it agrees on a lock with the site. Newer browsers can use a stronger lock called X25519MLKEM768. This page cannot see which lock your visit used, so it does not guess.</p></section>'
               : '<div class="result-panel"><h2>Live result</h2><p>Running the live check…</p><p class="result-lead">Checking…</p></div>'
+          }
+          ${
+            page.slug === 'vpn'
+              ? '<p class="vpn-note">Want to hide your IP? A VPN does that. We’d use <a href="https://surfshark.com/" target="_blank" rel="sponsored noopener">Surfshark</a>. (Affiliate link: we may earn a commission, at no extra cost to you.) Opening that link leaves this site.</p>'
+              : ''
           }
           <p>${escapeHtml(page.outside)}</p>
           <section class="faq">

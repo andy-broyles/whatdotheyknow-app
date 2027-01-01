@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { RelatedChecks, SiteFooter, SiteHeader } from '../components/SiteChrome';
+import { VpnNote } from '../components/VpnNote';
 import { useTheme } from '../hooks/useTheme';
 import { type ToolPageMeta } from '../seo/pages';
 import { clearFingerprintHistory } from '../utils/privacy';
@@ -287,6 +288,7 @@ export function ToolPage({ page }: { page: ToolPageMeta }) {
               }
             />
           )}
+          {page.slug === 'vpn' ? <VpnNote /> : null}
           <p className="outside-note">{page.outside}</p>
           {page.slug === 'google' && <GoogleAccountLinks />}
           <Sources slug={page.slug} />
